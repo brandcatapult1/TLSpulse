@@ -26,6 +26,7 @@ const USER = [
 const ADMIN = [
   ...USER,
   "shoot.delete",
+  "shoot.backdate", // move a past booking to any date, including another past one
   "brand.create", // Users pick existing brands only (decided 28 Sep 2026)
   "brand.deactivate",
   "resource.write",
@@ -42,6 +43,12 @@ const ALLOWED: Record<Role, ReadonlySet<string>> = { CREW: new Set(CREW), USER: 
 export function can(role: Role, action: Action): boolean {
   return ALLOWED[role].has(action);
 }
+
+/**
+ * Whether a booking currently on `currentDate` may be moved to a past date: Admins only, and only
+ * to correct a booking that is already in the past. Dates are "YYYY-MM-DD".
+ */
+export const canMoveToPast = (role: Role, currentDate: string, today: string) => can(role, "shoot.backdate") && currentDate < today;
 
 /** Sections shown in the sidebar for each role. */
 export const canSeeMasters = (role: Role) => role !== "CREW";

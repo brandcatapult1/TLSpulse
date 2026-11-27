@@ -158,6 +158,7 @@ export function ShootDrawer({
         <RescheduleDialog
           shoot={current}
           mode="save"
+          isAdmin={isAdmin}
           onClose={() => setRescheduling(false)}
           onSaved={(s) => {
             setRescheduling(false);

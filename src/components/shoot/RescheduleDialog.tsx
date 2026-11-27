@@ -4,6 +4,7 @@ import { CalendarClock } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { fmtLong, fmtTimeRange, plusHour, ymd } from "@/lib/dates";
+import { canMoveToPast } from "@/lib/permissions";
 import type { ConflictReport, ShootDTO } from "@/lib/types";
 import { useToast } from "../Toast";
 import { Button, FormError, Input, Label } from "../ui";
@@ -19,12 +20,17 @@ export type NewSlot = { date: string; startTime: string | null; endTime: string 
 export function RescheduleDialog({
   shoot,
   mode,
+  isAdmin,
+  savedDate,
   onClose,
   onSaved,
   onApply,
 }: {
   shoot: ShootDTO;
   mode: "save" | "apply";
+  isAdmin: boolean;
+  /** The booking's stored date, when `shoot` carries unsaved form values. */
+  savedDate?: string;
   onClose: () => void;
   onSaved?: (s: ShootDTO) => void;
   onApply?: (slot: NewSlot) => void;
@@ -69,7 +75,9 @@ export function RescheduleDialog({
     return () => document.removeEventListener("keydown", onKey, true);
   }, [onClose]);
 
-  const pastDate = date < ymd(new Date());
+  const today = ymd(new Date());
+  const allowPast = canMoveToPast(isAdmin ? "ADMIN" : "USER", savedDate ?? shoot.date, today);
+  const pastDate = !allowPast && date < today;
   const unchanged = date === shoot.date && (start || null) === shoot.startTime && (end || null) === shoot.endTime;
   const clash = (report?.resourceConflicts ?? []).some((c) => c.severity === "clash");
   const timeError = end && !start ? "Add a start time, or clear the end time." : start && end && end <= start ? "End time must be after start time." : null;
@@ -107,7 +115,7 @@ export function RescheduleDialog({
         </p>
 
         <div className="mt-4 rounded-xl border border-line p-3">
-          <MiniCalendar value={date} onChange={setDate} original={shoot.date} minDate={ymd(new Date())} />
+          <MiniCalendar value={date} onChange={setDate} original={shoot.date} minDate={allowPast ? undefined : today} />
         </div>
 
         <div className="mt-4">

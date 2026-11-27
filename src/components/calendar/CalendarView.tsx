@@ -27,6 +27,8 @@ type Props = {
   onOpenShoot: (s: ShootDTO) => void;
   onCreateAt?: (date: string) => void;
   onMove?: (s: ShootDTO, date: string) => void;
+  /** Whether a dragged shoot may be dropped on a date. Defaults to today or later. */
+  canDropOn?: (s: ShootDTO, date: string) => boolean;
   headerExtra?: React.ReactNode;
   /** Replaces "Shoots" in the header summary, e.g. "My shoots" for crew. */
   mineLabel?: string;
@@ -61,6 +63,7 @@ export function CalendarView(p: Props) {
   useEffect(() => () => void (hoverTimer.current && clearTimeout(hoverTimer.current)), []);
 
   const canDrag = !p.publicView && !!p.onMove;
+  const canDrop = (s: ShootDTO, date: string) => (p.canDropOn ? p.canDropOn(s, date) : date >= p.today);
 
   return (
     <div>
@@ -125,7 +128,7 @@ export function CalendarView(p: Props) {
                   p.onCreateAt?.(key);
                 }}
                 onDragOver={(e) => {
-                  if (!canDrag || key < p.today) return; // can't move a shoot into the past
+                  if (!canDrag || !dragging.current || !canDrop(dragging.current, key)) return;
                   e.preventDefault();
                   setDropTarget(key);
                 }}
@@ -135,7 +138,7 @@ export function CalendarView(p: Props) {
                   setDropTarget(null);
                   const s = dragging.current;
                   dragging.current = null;
-                  if (s && s.date !== key && key >= p.today) p.onMove?.(s, key);
+                  if (s && s.date !== key && canDrop(s, key)) p.onMove?.(s, key);
                 }}
                 className={clsx(
                   "group relative flex min-h-[128px] flex-col gap-[3px] border-line p-1.5",

@@ -6,6 +6,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { fmtDayMonth, gridRange, monthKey, parseMonth, sortShoots, ymd } from "@/lib/dates";
+import { canMoveToPast } from "@/lib/permissions";
 import type { ShootDTO } from "@/lib/types";
 import { ShootForm, type FormTarget } from "../shoot/ShootForm";
 import { useToast } from "../Toast";
@@ -174,6 +175,7 @@ export function CalendarApp({ isAdmin, readOnly = false }: { isAdmin: boolean; r
         onOpenShoot={setOpen}
         onCreateAt={readOnly ? undefined : (date) => (date < today ? toast("Shoots can't be added on past dates", "warn") : newShootOn(date))}
         onMove={readOnly ? undefined : (shoot, to) => setMove({ shoot, to })}
+        canDropOn={(shoot, date) => date >= today || canMoveToPast(isAdmin ? "ADMIN" : "USER", shoot.date, today)}
         mineLabel={readOnly ? "My shoots" : undefined}
         selectedDate={selectedDate}
         onSelectDate={setSelectedDate}
@@ -235,6 +237,7 @@ export function CalendarApp({ isAdmin, readOnly = false }: { isAdmin: boolean; r
       <ShootForm
         target={form}
         canAddBrand={isAdmin}
+        isAdmin={isAdmin}
         recentLocations={recentLocations}
         onClose={() => setForm(null)}
         onSaved={(s, mode) => {

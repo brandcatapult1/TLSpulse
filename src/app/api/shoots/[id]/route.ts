@@ -5,6 +5,7 @@ import { clashMessage } from "@/lib/clash-message";
 import { clashKey, isClash } from "@/lib/conflicts";
 import { db } from "@/lib/db";
 import { fmtShort, fmtTimeRange, fromDbDate, toDbDate, ymd } from "@/lib/dates";
+import { canMoveToPast } from "@/lib/permissions";
 import { checkConflicts, getShoot, shootInclude, toShootDTO } from "@/lib/shoots";
 import { firstError, ShootPatch } from "@/lib/validators";
 
@@ -71,7 +72,8 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
   }
 
   const dateChanged = patch.date !== undefined && patch.date !== prev.date;
-  if (dateChanged && patch.date! < ymd(new Date())) {
+  const today = ymd(new Date());
+  if (dateChanged && patch.date! < today && !canMoveToPast(g.user.role, prev.date, today)) {
     return NextResponse.json({ error: "A shoot can't be moved to a past date" }, { status: 400 });
   }
   let status = patch.status ?? prev.status;

@@ -5,6 +5,7 @@ import { CalendarCheck, CalendarClock, XCircle } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { plusHour, ymd } from "@/lib/dates";
+import { canMoveToPast } from "@/lib/permissions";
 import type { ConflictReport, ShootDTO, ShootStatus, ShootType } from "@/lib/types";
 import { STATUS_META, TYPE_META } from "@/lib/ui-meta";
 import { Dialog, Drawer } from "../Overlay";
@@ -60,9 +61,11 @@ export function ShootForm({
   onSaved,
   recentLocations,
   canAddBrand,
+  isAdmin,
 }: {
   target: FormTarget | null;
   canAddBrand: boolean;
+  isAdmin: boolean;
   onClose: () => void;
   onSaved: (shoot: ShootDTO, mode: "create" | "edit") => void;
   recentLocations: string[];
@@ -92,6 +95,8 @@ export function ShootForm({
     }
   }, [target]);
 
+  // Admins correcting an already-past booking may pick any date.
+  const allowPast = target?.mode === "edit" && canMoveToPast(isAdmin ? "ADMIN" : "USER", target.shoot.date, ymd(new Date()));
   const shootId = target?.mode === "edit" ? target.shoot.id : null;
   const allIds = useMemo(() => [...new Set([...masters.resources.map((r) => r.id), ...(f?.resourceIds ?? [])])], [masters.resources, f?.resourceIds]);
 
@@ -146,7 +151,7 @@ export function ShootForm({
     const dateChanged = target!.mode === "create" || f.date !== target!.shoot.date;
     if (!f.date) errs.date = "Pick a date";
     else if (!/^\d{4}-\d{2}-\d{2}$/.test(f.date)) errs.date = "Enter a valid date";
-    else if (dateChanged && f.date < todayKey) errs.date = "Pick today or a future date";
+    else if (dateChanged && !allowPast && f.date < todayKey) errs.date = "Pick today or a future date";
     if (f.endTime && !f.startTime) errs.time = "Add a start time, or clear the end time";
     else if (f.startTime && f.endTime && f.endTime <= f.startTime) errs.time = "End time must be after start time";
     if (f.location.trim().length > 200) errs.location = "Location must be 200 characters or fewer";
@@ -279,8 +284,8 @@ export function ShootForm({
           <Input
             id="date"
             type="date"
-            // Past dates can't be picked for a new shoot (an existing shoot may keep its own date).
-            min={isEdit && target.shoot.date < ymd(new Date()) ? target.shoot.date : ymd(new Date())}
+            // Past dates can't be picked, except by an Admin correcting a past booking (others may keep its own date).
+            min={allowPast ? undefined : isEdit && target.shoot.date < ymd(new Date()) ? target.shoot.date : ymd(new Date())}
             value={f.date} onChange={(e) => set("date", e.target.value)} aria-invalid={fieldErr.date ? true : undefined} className={clsx(fieldErr.date && "border-danger")} />
           <FieldError message={fieldErr.date} />
           {!isEdit && (
@@ -416,6 +421,8 @@ export function ShootForm({
         <RescheduleDialog
           shoot={{ ...target.shoot, date: f.date, startTime: f.startTime || null, endTime: f.endTime || null }}
           mode="apply"
+          isAdmin={isAdmin}
+          savedDate={target.shoot.date}
           onClose={() => setRescheduling(false)}
           onApply={(slot) => {
             setF((prev) =>

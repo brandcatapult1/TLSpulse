@@ -15,6 +15,8 @@ tool for scheduling Social Media Shoots and Real Time Visits, deploying crew, an
 - **Reports**: Day / Week / Month / custom range; by resource, team (with shoot times), brand; unassigned shoots; CSV.
 - **Public pages**: `/bookings` read-only studio calendar (Admin on/off switch) and `/crew`, where crew enter
   their mobile or email to see only their own shoots.
+- **Past bookings**: nothing new can be created or moved into the past, except that an Admin can move an
+  already-past booking to any date to correct it.
 - **Roles**: Admin and User log in. (A Crew login role exists but is switched off: `CREW_LOGIN_ENABLED` in `src/lib/permissions.ts`.)
 
 Stack: Next.js 15 (App Router, TypeScript), Tailwind CSS 4, Prisma 6, PostgreSQL 16, TipTap, Google Maps JS API.
