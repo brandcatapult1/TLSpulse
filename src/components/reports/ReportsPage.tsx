@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { AlertTriangle, Download, MapPin, X } from "lucide-react";
+import { AlertTriangle, Download, History, MapPin, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -27,11 +27,12 @@ type ShootRow = {
 };
 type Report = {
   period: Period & { label: string };
-  overview: Split & { cancelled: number; holds: number; resourcesUsed: number; unassigned: number };
+  overview: Split & { cancelled: number; backdated: number; holds: number; resourcesUsed: number; unassigned: number };
   byResource: (Split & { id: string; name: string; role: string; teamName: string })[];
   byTeam: { id: string; name: string; type: "INTERNAL" | "EXTERNAL"; assignments: number; shoots: number }[];
   byBrand: (Split & { id: string; name: string })[];
   unassigned: ShootRow[];
+  backdated: ShootRow[];
 };
 type Drill = Split & {
   resource: { id: string; name: string; role: string; teamName: string };
@@ -170,10 +171,10 @@ export function ReportsPage() {
           ))}
         </Select>
         <Select value={params.get("status") ?? ""} onChange={(e) => setParam("status", e.target.value)} aria-label="Status">
-          <option value="">Planned + Rescheduled</option>
+          <option value="">All except cancelled</option>
           {(Object.keys(STATUS_META) as ShootStatus[]).map((s) => (
             <option key={s} value={s}>
-              Only {STATUS_META[s].label.toLowerCase()}
+              Only {STATUS_META[s].label}
             </option>
           ))}
         </Select>
@@ -194,18 +195,19 @@ export function ReportsPage() {
       {error && <EmptyState title="Couldn't load the report" hint={error} />}
 
       {/* Monthly overview (PRD §26) */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
         {o ? (
           <>
             <Tile label="Total shoots" value={o.total} />
             <Tile label="Social Media" value={o.social} dot="bg-social" />
             <Tile label="Real Time Visits" value={o.realtime} dot="bg-realtime" />
+            <Tile label="Back dated" value={o.backdated} tone="text-backdated" hint={o.backdated ? "Click to filter" : undefined} hintTone="text-muted" onClick={() => setParam("status", params.get("status") === "BACKDATED_RESCHEDULED" ? null : "BACKDATED_RESCHEDULED")} />
             <Tile label="Date holds" value={o.holds} tone="text-hold" hint={o.holds ? "Tentative, not confirmed" : undefined} hintTone="text-muted" />
             <Tile label="Cancelled" value={o.cancelled} tone="text-danger" />
             <Tile label="Resources used" value={o.resourcesUsed} hint={o.unassigned ? `${o.unassigned} shoot${o.unassigned > 1 ? "s" : ""} unassigned` : undefined} />
           </>
         ) : (
-          Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-[92px]" />)
+          Array.from({ length: 7 }, (_, i) => <Skeleton key={i} className="h-[92px]" />)
         )}
       </div>
 
@@ -320,7 +322,7 @@ export function ReportsPage() {
                       <span className="tabular">{s.startTime ? fmtTimeRange(s.startTime, s.endTime) : "No time set"}</span>
                       <span className="text-muted"> · </span>
                       <span className={TYPE_META[s.shootType].text}>{TYPE_META[s.shootType].short}</span>
-                      {s.status === "RESCHEDULED" && <span className="text-info"> · Rescheduled</span>}
+                      {s.status !== "PLANNED" && <span className={STATUS_META[s.status].text}> · {STATUS_META[s.status].label}</span>}
                     </span>
                     {s.location && (
                       <span className="mt-0.5 flex items-center gap-1 truncate text-xs text-muted">
@@ -337,6 +339,39 @@ export function ReportsPage() {
           </ul>
         )}
       </Card>
+
+      {/* Bookings an Admin rescheduled after their date had passed */}
+      {report && report.backdated.length > 0 && (
+        <Card
+          className="mt-6"
+          title={
+            <span className="flex items-center gap-2 text-backdated">
+              <History size={16} /> Back Dated Rescheduled
+              <span className="rounded-full bg-backdated/10 px-2 py-0.5 text-xs font-semibold">{report.backdated.length}</span>
+            </span>
+          }
+          subtitle="Past bookings an Admin rescheduled, listed by their new date."
+          onExport={() =>
+            downloadCsv(`tls-pulse-back-dated-${fileTag}.csv`, [
+              ["Date", "Time", "Brand", "Type", "Location", "Status"],
+              ...report.backdated.map((s) => [s.date, fmtTimeRange(s.startTime, s.endTime), s.brandName, TYPE_META[s.shootType].short, s.location ?? "", STATUS_META[s.status].label]),
+            ])
+          }
+        >
+          <ul className="divide-y divide-line">
+            {report.backdated.map((s) => (
+              <li key={s.id}>
+                <Link href={`/?m=${s.date.slice(0, 7)}&shoot=${s.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm hover:underline">
+                  <span className="tabular w-16 shrink-0">{fmtShort(s.date)}</span>
+                  <span className="font-medium">{s.brandName}</span>
+                  <Pill className={TYPE_META[s.shootType].pill}>{TYPE_META[s.shootType].short}</Pill>
+                  <span className="tabular ml-auto text-xs text-muted">{s.startTime ? fmtTimeRange(s.startTime, s.endTime) : "No time set"}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
 
       {/* Shoots by brand (PRD §29) */}
       <Card
@@ -421,7 +456,7 @@ export function ReportsPage() {
                       </td>
                       <td className="py-2">
                         <Pill className={TYPE_META[s.shootType].pill}>{TYPE_META[s.shootType].short}</Pill>
-                        {s.status !== "PLANNED" && <span className="ml-1.5 text-xs text-muted">{STATUS_META[s.status].label}</span>}
+                        {s.status !== "PLANNED" && <span className={clsx("ml-1.5 text-xs", STATUS_META[s.status].text)}>{STATUS_META[s.status].label}</span>}
                       </td>
                     </tr>
                   ))}
@@ -473,7 +508,7 @@ export function ReportsPage() {
                         <span className="flex items-center gap-2">
                           <span className="truncate font-medium">{s.brandName}</span>
                           <Pill className={TYPE_META[s.shootType].pill}>{TYPE_META[s.shootType].short}</Pill>
-                          {s.status !== "PLANNED" && <span className="text-xs text-muted">{STATUS_META[s.status].label}</span>}
+                          {s.status !== "PLANNED" && <span className={clsx("text-xs", STATUS_META[s.status].text)}>{STATUS_META[s.status].label}</span>}
                         </span>
                         {s.location && (
                           <span className="mt-0.5 flex items-center gap-1 truncate text-xs text-muted">
@@ -496,9 +531,13 @@ export function ReportsPage() {
   );
 }
 
-function Tile({ label, value, dot, tone, hint, hintTone = "text-warn" }: { label: string; value: number; dot?: string; tone?: string; hint?: string; hintTone?: string }) {
+function Tile({ label, value, dot, tone, hint, hintTone = "text-warn", onClick }: { label: string; value: number; dot?: string; tone?: string; hint?: string; hintTone?: string; onClick?: () => void }) {
   return (
-    <div className="rounded-2xl border border-line p-4">
+    <div
+      onClick={onClick}
+      {...(onClick ? { role: "button", tabIndex: 0, onKeyDown: (e: React.KeyboardEvent) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onClick()) } : {})}
+      className={clsx("rounded-2xl border border-line p-4", onClick && "cursor-pointer hover:bg-soft")}
+    >
       <div className="flex items-center gap-1.5 text-xs text-muted">
         {dot && <span className={clsx("h-2 w-2 rounded-full", dot)} />}
         {label}

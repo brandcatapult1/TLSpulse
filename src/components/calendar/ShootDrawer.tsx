@@ -1,13 +1,16 @@
 "use client";
 
 import { format } from "date-fns";
-import { CalendarClock, ChevronDown, Pencil, Trash2, XCircle } from "lucide-react";
+import { CalendarClock, ChevronDown, History, Pencil, Trash2, XCircle } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
+import { fmtLong, fmtTimeRange, ymd } from "@/lib/dates";
 import type { ShootDTO } from "@/lib/types";
 import { Dialog, Drawer } from "../Overlay";
 import { useToast } from "../Toast";
 import { Button } from "../ui";
+import { REQUESTS_CHANGED } from "../requests/RequestsPage";
 import { RescheduleDialog } from "../shoot/RescheduleDialog";
 import { ShootDetails } from "./ShootDetails";
 
@@ -15,6 +18,7 @@ type Detail = {
   shoot: ShootDTO;
   meta: { createdBy: string; createdAt: string; updatedBy: string; updatedAt: string };
   history: { id: string; summary: string; at: string }[];
+  pendingRequest: { id: string; date: string; startTime: string | null; endTime: string | null; reason: string } | null;
 };
 
 /** Internal shoot details with actions (PRD §11, §23–24). */
@@ -22,6 +26,7 @@ export function ShootDrawer({
   shoot,
   isAdmin,
   readOnly = false,
+  canRequest = false,
   onClose,
   onEdit,
   onChanged,
@@ -30,6 +35,7 @@ export function ShootDrawer({
   shoot: ShootDTO | null;
   isAdmin: boolean;
   readOnly?: boolean;
+  canRequest?: boolean;
   onClose: () => void;
   onEdit: (s: ShootDTO) => void;
   onChanged: (s: ShootDTO) => void;
@@ -41,6 +47,8 @@ export function ShootDrawer({
   const [confirm, setConfirm] = useState<"cancel" | "delete" | null>(null);
   const [rescheduling, setRescheduling] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [requesting, setRequesting] = useState(false);
+  const [reload, setReload] = useState(0);
 
   useEffect(() => {
     setDetail(null);
@@ -53,11 +61,14 @@ export function ShootDrawer({
     return () => {
       live = false;
     };
-  }, [shoot]);
+  }, [shoot, reload]);
 
   if (!shoot) return null;
   const current = detail?.shoot ?? shoot;
   const cancelled = current.status === "CANCELLED";
+  const waiting = detail?.pendingRequest ?? null;
+  // An Admin moving a booking whose date has passed is a back dated reschedule.
+  const backdating = isAdmin && current.date < ymd(new Date());
 
   // Cancelling is final; there is no restore.
   async function cancelShoot() {
@@ -95,16 +106,22 @@ export function ShootDrawer({
         onClose={onClose}
         title={<span className="text-lg">{current.brandName}</span>}
         footer={
-          readOnly ? undefined : (
+          canRequest ? (
+            cancelled ? undefined : (
+              <Button className="w-full" disabled={!detail || !!waiting} onClick={() => setRequesting(true)}>
+                <CalendarClock size={15} /> {waiting ? "Request waiting for approval" : "Request Reschedule"}
+              </Button>
+            )
+          ) : readOnly ? undefined : (
             <div className="w-full space-y-2">
               {/* Status actions: cancel (final) or pick a new date/time */}
               {!cancelled && (
-                <div className="grid grid-cols-2 gap-2">
+                <div className={backdating ? "grid grid-cols-[2fr_3fr] gap-2" : "grid grid-cols-2 gap-2"}>
                   <Button variant="outline" className="text-danger" onClick={() => setConfirm("cancel")}>
                     <XCircle size={15} /> Cancel Shoot
                   </Button>
-                  <Button variant="outline" onClick={() => setRescheduling(true)}>
-                    <CalendarClock size={15} /> Reschedule Shoot
+                  <Button variant="outline" className={backdating ? "text-backdated" : undefined} onClick={() => setRescheduling(true)}>
+                    {backdating ? <History size={15} className="shrink-0" /> : <CalendarClock size={15} />} {backdating ? "Back Dated Reschedule" : "Reschedule Shoot"}
                   </Button>
                 </div>
               )}
@@ -122,6 +139,18 @@ export function ShootDrawer({
           )
         }
       >
+        {waiting && (
+          <div className="mb-4 rounded-xl bg-warn-bg px-3 py-2.5 text-sm text-warn">
+            <b>Reschedule requested:</b> {fmtLong(waiting.date)}
+            {waiting.startTime ? ` · ${fmtTimeRange(waiting.startTime, waiting.endTime)}` : ""}
+            <span className="mt-0.5 block text-xs">{waiting.reason}</span>
+            {isAdmin && (
+              <Link href="/requests" className="mt-1 inline-block text-xs font-semibold underline underline-offset-2">
+                Approve or reject in Requests
+              </Link>
+            )}
+          </div>
+        )}
         <ShootDetails shoot={current} />
         <div className="mt-6 border-t border-line pt-4 text-xs text-muted">
           {detail ? (
@@ -153,6 +182,20 @@ export function ShootDrawer({
           )}
         </div>
       </Drawer>
+
+      {requesting && (
+        <RescheduleDialog
+          shoot={current}
+          mode="request"
+          isAdmin={false}
+          onClose={() => setRequesting(false)}
+          onRequested={() => {
+            setRequesting(false);
+            setReload((n) => n + 1);
+            window.dispatchEvent(new Event(REQUESTS_CHANGED));
+          }}
+        />
+      )}
 
       {rescheduling && (
         <RescheduleDialog

@@ -5,14 +5,14 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { NextResponse } from "next/server";
 import { db } from "./db";
-import { can, CREW_LOGIN_ENABLED, type Action } from "./permissions";
-import { SESSION_COOKIE, verifySession } from "./session";
+import { can, canSeeMasters, CREW_LOGIN_ENABLED, effectiveRole, type Action } from "./permissions";
+import { SESSION_COOKIE, verifySession, type Role } from "./session";
 
 export type CurrentUser = {
   id: string;
   name: string;
   email: string;
-  role: "ADMIN" | "USER" | "CREW";
+  role: Role;
   mustChangePw: boolean;
   /** Crew only: the resource whose shoots they may see. */
   resourceId: string | null;
@@ -28,7 +28,7 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
   });
   if (!user || user.status !== "ACTIVE") return null;
   if (user.role === "CREW" && !CREW_LOGIN_ENABLED) return null; // ends any open crew session
-  return { id: user.id, name: user.name, email: user.email, role: user.role, mustChangePw: user.mustChangePw, resourceId: user.resourceId };
+  return { id: user.id, name: user.name, email: user.email, role: effectiveRole(user.role, user.email), mustChangePw: user.mustChangePw, resourceId: user.resourceId };
 }
 
 type Guard = { user: CurrentUser; error?: never } | { user?: never; error: NextResponse };
@@ -57,10 +57,10 @@ export async function requireUserPage(): Promise<CurrentUser> {
   return user;
 }
 
-/** Pages crew can't open (brands, resources) send them back to their calendar. */
+/** Pages only Admins and Users can open (brands, resources) send others back to the calendar. */
 export async function requireStaffPage(): Promise<CurrentUser> {
   const user = await requireUserPage();
-  if (user.role === "CREW") redirect("/");
+  if (!canSeeMasters(user.role)) redirect("/");
   return user;
 }
 

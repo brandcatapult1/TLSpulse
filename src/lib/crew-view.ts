@@ -63,7 +63,8 @@ export async function listCrewShoots(resourceId: string, from: string, to: strin
       locationLat: s.locationLat,
       locationLng: s.locationLng,
       locationPlaceId: s.locationPlaceId,
-      status: s.status,
+      // "Back dated" is internal wording; outside viewers just see Rescheduled.
+      status: s.status === "BACKDATED_RESCHEDULED" ? "RESCHEDULED" : s.status,
       resources: s.assignments.map((a, j) => ({ id: a.resource.id === resourceId ? "me" : `c${i}-${j}`, name: a.resource.id === resourceId ? `${a.resource.name} (you)` : a.resource.name, role: a.resource.role, teamName: "" })),
     })),
   );

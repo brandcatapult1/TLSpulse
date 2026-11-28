@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { fmtDayMonth, gridRange, monthKey, parseMonth, sortShoots, ymd } from "@/lib/dates";
 import { canMoveToPast } from "@/lib/permissions";
+import { resolveStatus } from "@/lib/shoot-status";
 import type { ShootDTO } from "@/lib/types";
 import { ShootForm, type FormTarget } from "../shoot/ShootForm";
 import { useToast } from "../Toast";
@@ -19,7 +20,7 @@ const cache = new Map<string, ShootDTO[]>();
 const SHOW_CANCELLED_KEY = "tlsp.showCancelled";
 
 /** The internal calendar: data, URL state, and all create/edit/move flows. */
-export function CalendarApp({ isAdmin, readOnly = false }: { isAdmin: boolean; readOnly?: boolean }) {
+export function CalendarApp({ isAdmin, readOnly = false, canRequest = false, isCrew = false }: { isAdmin: boolean; readOnly?: boolean; canRequest?: boolean; isCrew?: boolean }) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -146,7 +147,11 @@ export function CalendarApp({ isAdmin, readOnly = false }: { isAdmin: boolean; r
     if (!move) return;
     const { shoot, to } = move;
     setMove(null);
-    const optimistic: ShootDTO = { ...shoot, date: to, status: shoot.status === "PLANNED" ? "RESCHEDULED" : shoot.status };
+    const optimistic: ShootDTO = {
+      ...shoot,
+      date: to,
+      status: resolveStatus({ prev: shoot.status, requested: shoot.status, dateChanged: true, timeChanged: false, usedReschedule: false, wasPast: shoot.date < today, isAdmin }),
+    };
     const before = shoots;
     setShoots((list) => sortShoots(list.map((x) => (x.id === shoot.id ? optimistic : x))));
     try {
@@ -176,7 +181,7 @@ export function CalendarApp({ isAdmin, readOnly = false }: { isAdmin: boolean; r
         onCreateAt={readOnly ? undefined : (date) => (date < today ? toast("Shoots can't be added on past dates", "warn") : newShootOn(date))}
         onMove={readOnly ? undefined : (shoot, to) => setMove({ shoot, to })}
         canDropOn={(shoot, date) => date >= today || canMoveToPast(isAdmin ? "ADMIN" : "USER", shoot.date, today)}
-        mineLabel={readOnly ? "My shoots" : undefined}
+        mineLabel={isCrew ? "My shoots" : undefined}
         selectedDate={selectedDate}
         onSelectDate={setSelectedDate}
         headerExtra={
@@ -222,6 +227,7 @@ export function CalendarApp({ isAdmin, readOnly = false }: { isAdmin: boolean; r
         shoot={open}
         isAdmin={isAdmin}
         readOnly={readOnly}
+        canRequest={canRequest}
         onClose={() => setOpen(null)}
         onEdit={(s) => setForm({ mode: "edit", shoot: s })}
         onChanged={(s) => {
@@ -248,8 +254,8 @@ export function CalendarApp({ isAdmin, readOnly = false }: { isAdmin: boolean; r
               ? `${s.brandName} shoot created for ${fmtDayMonth(s.date)}`
               : s.status === "CANCELLED" && before?.status !== "CANCELLED"
                 ? `${s.brandName} shoot cancelled`
-                : s.status === "RESCHEDULED" && before && (before.date !== s.date || before.startTime !== s.startTime)
-                  ? `${s.brandName} rescheduled to ${fmtDayMonth(s.date)}`
+                : (s.status === "RESCHEDULED" || s.status === "BACKDATED_RESCHEDULED") && before && (before.date !== s.date || before.startTime !== s.startTime)
+                  ? `${s.brandName} ${s.status === "BACKDATED_RESCHEDULED" ? "back dated rescheduled" : "rescheduled"} to ${fmtDayMonth(s.date)}`
                   : "Shoot updated",
           );
           if (mode === "edit" && open) setOpen(s);
@@ -260,7 +266,7 @@ export function CalendarApp({ isAdmin, readOnly = false }: { isAdmin: boolean; r
         }}
       />
 
-      <MoveDialog move={move} onCancel={() => setMove(null)} onConfirm={confirmMove} />
+      <MoveDialog move={move} isAdmin={isAdmin} onCancel={() => setMove(null)} onConfirm={confirmMove} />
       <span className="sr-only" aria-live="polite">
         {format(month, "MMMM yyyy")}
       </span>

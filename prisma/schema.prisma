@@ -28,6 +28,13 @@ enum ShootStatus {
   RESCHEDULED
   CANCELLED
   DATE_HOLD // tentative: the date is held but not yet confirmed
+  BACKDATED_RESCHEDULED // an Admin rescheduled a booking whose date had already passed
+}
+
+enum RequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
 }
 
 enum Engagement {
@@ -107,8 +114,34 @@ model Shoot {
   createdAt   DateTime          @default(now())
   updatedAt   DateTime          @updatedAt
   deletedAt   DateTime?
+  rescheduleRequests RescheduleRequest[]
 
   @@index([date])
+}
+
+// A request to move a booking, waiting for an Admin to approve or reject it.
+// At most one PENDING request per booking (partial unique index in the migration).
+model RescheduleRequest {
+  id            String        @id @default(cuid())
+  shootId       String
+  shoot         Shoot         @relation(fields: [shootId], references: [id], onDelete: Cascade)
+  requestedById String
+  // The booking's slot when the request was made, and the slot asked for.
+  fromDate      DateTime      @db.Date
+  fromStartTime String?
+  fromEndTime   String?
+  toDate        DateTime      @db.Date
+  toStartTime   String?
+  toEndTime     String?
+  reason        String
+  status        RequestStatus @default(PENDING)
+  decidedById   String?
+  decidedAt     DateTime?
+  decisionNote  String?
+  createdAt     DateTime      @default(now())
+
+  @@index([shootId])
+  @@index([status])
 }
 
 model ShootAssignment {

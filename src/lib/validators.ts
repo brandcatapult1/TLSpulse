@@ -41,7 +41,7 @@ const shootFields = {
     .nullish()
     .transform((v) => sanitizeNotes(v)),
   resourceIds: z.array(z.string().min(1)).max(50),
-  status: z.enum(["PLANNED", "RESCHEDULED", "CANCELLED", "DATE_HOLD"]),
+  status: z.enum(["PLANNED", "RESCHEDULED", "CANCELLED", "DATE_HOLD", "BACKDATED_RESCHEDULED"]),
 };
 
 function endAfterStart(v: { startTime?: string | null; endTime?: string | null }) {
@@ -52,11 +52,16 @@ const needsStart = (v: { startTime?: string | null; endTime?: string | null }) =
 const needsStartMsg = { message: "Add a start time, or clear the end time", path: ["startTime"] };
 
 export const ShootCreate = z
-  .object({ ...shootFields, resourceIds: shootFields.resourceIds.default([]), status: shootFields.status.optional() })
+  .object({ ...shootFields, resourceIds: shootFields.resourceIds.default([]), status: shootFields.status.exclude(["BACKDATED_RESCHEDULED"]).optional() })
   .refine(endAfterStart, endMsg)
   .refine((v) => !v.endTime || !!v.startTime, needsStartMsg);
 
-export const ShootPatch = z.object(shootFields).partial().refine(endAfterStart, endMsg).refine(needsStart, needsStartMsg);
+export const ShootPatch = z
+  .object(shootFields)
+  .partial()
+  // Set when the Reschedule action was used, so a time-only change counts as a reschedule.
+  .extend({ reschedule: z.boolean().optional() })
+  .refine(endAfterStart, endMsg).refine(needsStart, needsStartMsg);
 
 export const ConflictCheck = z.object({
   date: z.string().refine(isYmd),
@@ -68,6 +73,22 @@ export const ConflictCheck = z.object({
   endTime: time,
   resourceIds: z.array(z.string()).default([]),
   excludeShootId: z.string().nullish(),
+});
+
+export const RescheduleRequestCreate = z
+  .object({
+    shootId: z.string().min(1),
+    date: shootFields.date,
+    startTime: time,
+    endTime: time,
+    reason: z.string().trim().min(1, "Add a reason for the request").max(500, "Reason must be 500 characters or fewer"),
+  })
+  .refine(endAfterStart, endMsg)
+  .refine((v) => !v.endTime || !!v.startTime, needsStartMsg);
+
+export const RescheduleDecision = z.object({
+  decision: z.enum(["APPROVE", "REJECT"]),
+  note: optText(500),
 });
 
 export const BrandInput = z.object({

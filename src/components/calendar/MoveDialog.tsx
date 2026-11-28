@@ -2,14 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
-import { fmtDayMonth } from "@/lib/dates";
+import { fmtDayMonth, ymd } from "@/lib/dates";
 import type { ConflictReport, ShootDTO } from "@/lib/types";
 import { Dialog } from "../Overlay";
 import { DateConflictNote, ResourceConflictNotes } from "../shoot/ConflictNotes";
 import { Button } from "../ui";
 
 /** Drag & drop confirmation with conflict warnings (PRD §14). */
-export function MoveDialog({ move, onCancel, onConfirm }: { move: { shoot: ShootDTO; to: string } | null; onCancel: () => void; onConfirm: () => void }) {
+export function MoveDialog({ move, isAdmin, onCancel, onConfirm }: { isAdmin: boolean; move: { shoot: ShootDTO; to: string } | null; onCancel: () => void; onConfirm: () => void }) {
   const [report, setReport] = useState<ConflictReport | null>(null);
 
   useEffect(() => {
@@ -36,6 +36,8 @@ export function MoveDialog({ move, onCancel, onConfirm }: { move: { shoot: Shoot
   }, [move]);
 
   if (!move) return null;
+  // Only Admins can drag a past booking to another past date, but any move of a past booking by them is back dated.
+  const backdating = isAdmin && move.shoot.date < ymd(new Date());
   const blocked = (report?.resourceConflicts ?? []).some((c) => c.severity === "clash");
   return (
     <Dialog
@@ -56,7 +58,11 @@ export function MoveDialog({ move, onCancel, onConfirm }: { move: { shoot: Shoot
       <p>
         Move <b>{move.shoot.brandName}</b> from {fmtDayMonth(move.shoot.date)} to <b>{fmtDayMonth(move.to)}</b>?
       </p>
-      {move.shoot.status === "PLANNED" && <p className="mt-1 text-xs text-muted">It will be marked as Rescheduled.</p>}
+      {backdating && move.shoot.status !== "DATE_HOLD" ? (
+        <p className="mt-1 text-xs font-medium text-backdated">This is a past booking. It will be marked as Back Dated Rescheduled.</p>
+      ) : (
+        move.shoot.status === "PLANNED" && <p className="mt-1 text-xs text-muted">It will be marked as Rescheduled.</p>
+      )}
       <ResourceConflictNotes report={report} selected={move.shoot.resources.map((r) => r.id)} date={move.to} />
       <DateConflictNote report={report} date={move.to} />
     </Dialog>

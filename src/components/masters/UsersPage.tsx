@@ -5,6 +5,7 @@ import { format, formatDistanceToNow } from "date-fns";
 import { Copy, Plus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
+import { effectiveRole } from "@/lib/permissions";
 import { Dialog, Drawer } from "../Overlay";
 import { useToast } from "../Toast";
 import { rule, useFieldErrors } from "@/lib/form-rules";
@@ -69,6 +70,7 @@ export function UsersPage({ meId }: { meId: string }) {
               <Td className="hidden text-muted sm:table-cell">{u.email}</Td>
               <Td>
                 <Pill className={ROLE_PILL[u.role][1]}>{ROLE_PILL[u.role][0]}</Pill>
+                {effectiveRole(u.role, u.email) === "REQUESTER" && <span className="ml-1.5 text-xs text-muted">Reschedule requests only</span>}
                 {u.role === "CREW" && u.resource && <span className="ml-1.5 text-xs text-muted">{u.resource.role}</span>}
               </Td>
               <Td className="hidden md:table-cell">

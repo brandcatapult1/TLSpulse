@@ -3,6 +3,7 @@
 import clsx from "clsx";
 import {
   BarChart3,
+  CalendarClock,
   CalendarDays,
   ChevronsLeft,
   ChevronsRight,
@@ -21,10 +22,11 @@ import Link, { useLinkStatus } from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { Logo } from "./Logo";
+import { REQUESTS_CHANGED } from "./requests/RequestsPage";
 import { SearchPalette } from "./SearchPalette";
 import { ToastProvider } from "./Toast";
 
-type NavItem = { href: string; label: string; Icon: LucideIcon };
+type NavItem = { href: string; label: string; Icon: LucideIcon; badge?: number };
 
 const NAV: NavItem[] = [
   { href: "/", label: "Calendar", Icon: CalendarDays },
@@ -39,14 +41,22 @@ const ADMIN_NAV: NavItem[] = [
 
 const COLLAPSE_KEY = "tlsp.sidebar.collapsed";
 
-type Role = "ADMIN" | "USER" | "CREW";
-const ROLE_LABEL: Record<Role, string> = { ADMIN: "Admin", USER: "User", CREW: "Crew" };
+const REQUESTS: NavItem = { href: "/requests", label: "Requests", Icon: CalendarClock };
+
+type Role = "ADMIN" | "USER" | "CREW" | "REQUESTER";
+const ROLE_LABEL: Record<Role, string> = { ADMIN: "Admin", USER: "User", CREW: "Crew", REQUESTER: "Reschedule requests" };
 // Crew see only their own calendar and report.
 const CREW_NAV: NavItem[] = [
   { href: "/", label: "My calendar", Icon: CalendarDays },
   { href: "/reports", label: "My report", Icon: BarChart3 },
 ];
-const navFor = (role: Role) => (role === "CREW" ? CREW_NAV : NAV);
+function navFor(role: Role, pending = 0) {
+  if (role === "CREW") return CREW_NAV;
+  if (role === "USER") return NAV;
+  const requests = { ...REQUESTS, badge: pending };
+  // The requester has no Brands or Resources screens.
+  return role === "REQUESTER" ? [NAV[0], requests, NAV[1]] : [NAV[0], requests, ...NAV.slice(1)];
+}
 
 export function AppShell({ name, role, children }: { name: string; role: Role; children: React.ReactNode }) {
   const pathname = usePathname();
@@ -54,6 +64,24 @@ export function AppShell({ name, role, children }: { name: string; role: Role; c
   // The page the user just clicked, highlighted immediately while it loads.
   const [pendingHref, setPendingHref] = useState<string | null>(null);
   useEffect(() => setPendingHref(null), [pathname]);
+
+  // Waiting reschedule requests, shown next to "Requests".
+  const [pending, setPending] = useState(0);
+  useEffect(() => {
+    if (role !== "ADMIN" && role !== "REQUESTER") return;
+    const refresh = () =>
+      fetch("/api/reschedule-requests?count=1")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => d && setPending(d.pending))
+        .catch(() => {});
+    refresh();
+    const timer = setInterval(refresh, 60_000);
+    window.addEventListener(REQUESTS_CHANGED, refresh);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener(REQUESTS_CHANGED, refresh);
+    };
+  }, [role, pathname]);
 
   // Warm the other sections once idle so the first click on each is fast.
   useEffect(() => {
@@ -127,7 +155,7 @@ export function AppShell({ name, role, children }: { name: string; role: Role; c
           </>
         )}
       </button>
-      <NavGroup items={navFor(role)} compact={compact} isActive={isActive} onNavigate={setPendingHref} />
+      <NavGroup items={navFor(role, pending)} compact={compact} isActive={isActive} onNavigate={setPendingHref} />
       {role === "ADMIN" && (
         <>
           {!compact ? <div className="mt-5 mb-1 px-3 text-[11px] font-semibold tracking-wide text-muted uppercase">Admin</div> : <div className="my-3 h-px bg-line" />}
@@ -248,7 +276,7 @@ function NavGroup({
 }) {
   return (
     <ul className="space-y-0.5">
-      {items.map(({ href, label, Icon }) => (
+      {items.map(({ href, label, Icon, badge }) => (
         <li key={href}>
           <Link
             href={href}
@@ -258,10 +286,15 @@ function NavGroup({
             }}
             title={compact ? label : undefined}
             aria-current={isActive(href) ? "page" : undefined}
-            className={navCls(isActive(href), compact)}
+            className={clsx("relative", navCls(isActive(href), compact))}
           >
             <Icon size={17} className={clsx(isActive(href) && "text-social")} />
             {!compact && <span className="flex-1">{label}</span>}
+            {!!badge && (
+              <span className={clsx("tabular rounded-full bg-warn-bg px-1.5 text-[11px] font-semibold text-warn", compact && "absolute -top-1 right-0")} aria-label={`${badge} waiting`}>
+                {badge}
+              </span>
+            )}
             <PendingDot />
           </Link>
         </li>

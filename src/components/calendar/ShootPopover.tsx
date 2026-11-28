@@ -3,7 +3,7 @@
 import { MapPin } from "lucide-react";
 import { fmtTimeRange } from "@/lib/dates";
 import type { ShootDTO } from "@/lib/types";
-import { TYPE_META } from "@/lib/ui-meta";
+import { STATUS_META, TYPE_META } from "@/lib/ui-meta";
 
 /** Desktop hover quick-preview (PRD §10). Positioned next to the hovered card. */
 export function ShootPopover({ shoot, rect, publicView }: { shoot: ShootDTO; rect: DOMRect; publicView?: boolean }) {
@@ -16,9 +16,7 @@ export function ShootPopover({ shoot, rect, publicView }: { shoot: ShootDTO; rec
       <div className="font-semibold">{shoot.brandName}</div>
       <div className={`text-xs ${meta.text}`}>{meta.label}</div>
       {shoot.status !== "PLANNED" && (
-        <div className={`text-xs font-medium ${shoot.status === "CANCELLED" ? "text-danger" : shoot.status === "DATE_HOLD" ? "text-hold" : "text-info"}`}>
-          {shoot.status === "CANCELLED" ? "Cancelled" : shoot.status === "DATE_HOLD" ? "Date hold (tentative)" : "Rescheduled"}
-        </div>
+        <div className={`text-xs font-medium ${STATUS_META[shoot.status].text}`}>{STATUS_META[shoot.status].label}</div>
       )}
       {shoot.startTime && <div className="tabular mt-1.5 text-xs">{fmtTimeRange(shoot.startTime, shoot.endTime)}</div>}
       <div className="mt-2.5 text-[11px] font-semibold tracking-wide text-muted uppercase">Deployed</div>

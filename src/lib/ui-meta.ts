@@ -28,11 +28,12 @@ export const TYPE_META: Record<
   },
 };
 
-export const STATUS_META: Record<ShootStatus, { label: string; pill: string }> = {
-  PLANNED: { label: "Planned", pill: "bg-soft text-muted" },
-  RESCHEDULED: { label: "Rescheduled", pill: "bg-info/10 text-info" },
-  CANCELLED: { label: "Cancelled", pill: "bg-danger/10 text-danger" },
-  DATE_HOLD: { label: "Date hold", pill: "bg-hold-bg text-hold" },
+export const STATUS_META: Record<ShootStatus, { label: string; pill: string; text: string }> = {
+  PLANNED: { label: "Planned", pill: "bg-soft text-muted", text: "text-muted" },
+  RESCHEDULED: { label: "Rescheduled", pill: "bg-info/10 text-info", text: "text-info" },
+  CANCELLED: { label: "Cancelled", pill: "bg-danger/10 text-danger", text: "text-danger" },
+  DATE_HOLD: { label: "Date hold", pill: "bg-hold-bg text-hold", text: "text-hold" },
+  BACKDATED_RESCHEDULED: { label: "Back Dated Rescheduled", pill: "bg-backdated/10 text-backdated", text: "text-backdated" },
 };
 
 /** Tentative "date hold" shoots: striped yellow card with a dashed border (type colour stays on the left edge). */

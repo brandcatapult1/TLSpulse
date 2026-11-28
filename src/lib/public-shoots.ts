@@ -31,7 +31,8 @@ export async function listPublicShoots(from: string, to: string): Promise<ShootD
       location: s.location,
       locationLat: s.locationLat,
       locationLng: s.locationLng,
-      status: s.status,
+      // "Back dated" is internal wording; outside viewers just see Rescheduled.
+      status: s.status === "BACKDATED_RESCHEDULED" ? "RESCHEDULED" : s.status,
       resources: s.assignments.map((a, j) => ({ id: `p${i}-${j}`, name: a.resource.name, role: a.resource.role, teamName: "" })),
     })),
   );

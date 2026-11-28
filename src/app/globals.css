@@ -18,6 +18,7 @@
   --color-ok: #1f8a5b;
   --color-info: #2f6fdf;
   --color-hold: #a16207;
+  --color-backdated: #be185d;
   --color-hold-bg: #fef9c3;
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
@@ -40,6 +41,7 @@
     --color-ok: #4cc38a;
     --color-info: #7aa7ff;
     --color-hold: #facc15;
+    --color-backdated: #f472b6;
     --color-hold-bg: #3a3410;
     color-scheme: dark;
   }

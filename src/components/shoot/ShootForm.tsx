@@ -1,11 +1,12 @@
 "use client";
 
 import clsx from "clsx";
-import { CalendarCheck, CalendarClock, XCircle } from "lucide-react";
+import { CalendarCheck, CalendarClock, History, XCircle } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { plusHour, ymd } from "@/lib/dates";
 import { canMoveToPast } from "@/lib/permissions";
+import { resolveStatus } from "@/lib/shoot-status";
 import type { ConflictReport, ShootDTO, ShootStatus, ShootType } from "@/lib/types";
 import { STATUS_META, TYPE_META } from "@/lib/ui-meta";
 import { Dialog, Drawer } from "../Overlay";
@@ -80,6 +81,7 @@ export function ShootForm({
   const [saving, setSaving] = useState(false);
   const [report, setReport] = useState<ConflictReport | null>(null);
   const [rescheduling, setRescheduling] = useState(false);
+  const [usedReschedule, setUsedReschedule] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
 
@@ -91,6 +93,7 @@ export function ShootForm({
       setNeedCrewConfirm(false);
       setReport(null);
       setRescheduling(false);
+      setUsedReschedule(false);
       setConfirmCancel(false);
     }
   }, [target]);
@@ -183,7 +186,7 @@ export function ShootForm({
         notes: f.notes,
         resourceIds: f.resourceIds,
         // New shoots are Planned unless marked as a date hold; edits send the chosen status.
-        ...(target!.mode === "edit" ? { status: f.status } : f.status === "DATE_HOLD" ? { status: "DATE_HOLD" } : {}),
+        ...(target!.mode === "edit" ? { status: f.status, reschedule: usedReschedule } : f.status === "DATE_HOLD" ? { status: "DATE_HOLD" } : {}),
       };
       const { shoot } =
         target!.mode === "create"
@@ -198,6 +201,19 @@ export function ShootForm({
   }
 
   const isEdit = target.mode === "edit";
+  const backdating = isAdmin && target.mode === "edit" && target.shoot.date < ymd(new Date());
+  // The status the server will save, so the pill doesn't change after saving.
+  const shownStatus = isEdit
+    ? resolveStatus({
+        prev: target.shoot.status,
+        requested: f.status,
+        dateChanged: f.date !== target.shoot.date,
+        timeChanged: (f.startTime || null) !== target.shoot.startTime || (f.endTime || null) !== target.shoot.endTime,
+        usedReschedule,
+        wasPast: target.shoot.date < ymd(new Date()),
+        isAdmin,
+      })
+    : f.status;
   const known = isEdit ? target.shoot.resources : [];
 
   return (
@@ -373,8 +389,8 @@ export function ShootForm({
           <div>
             <Label>Status</Label>
             <div className="flex items-center gap-2">
-              <Pill className={STATUS_META[f.status].pill}>{STATUS_META[f.status].label}</Pill>
-              {f.status !== target.shoot.status && <span className="text-xs text-muted">— saved when you press Save changes</span>}
+              <Pill className={STATUS_META[shownStatus].pill}>{STATUS_META[shownStatus].label}</Pill>
+              {shownStatus !== target.shoot.status && <span className="text-xs text-muted">— saved when you press Save changes</span>}
             </div>
             {target.shoot.status === "CANCELLED" ? (
               <p className="mt-2 text-xs text-muted">This shoot is cancelled. Cancelled shoots can&apos;t be changed back.</p>
@@ -383,8 +399,8 @@ export function ShootForm({
                 <Button variant="outline" className="text-danger" onClick={() => setConfirmCancel(true)}>
                   <XCircle size={15} /> Cancel
                 </Button>
-                <Button variant="outline" onClick={() => setRescheduling(true)}>
-                  <CalendarClock size={15} /> Reschedule
+                <Button variant="outline" className={backdating ? "text-backdated" : undefined} title={backdating ? "Back Dated Reschedule" : undefined} onClick={() => setRescheduling(true)}>
+                  {backdating ? <History size={15} /> : <CalendarClock size={15} />} {backdating ? "Back Date" : "Reschedule"}
                 </Button>
                 {f.status === "DATE_HOLD" ? (
                   <Button
@@ -401,7 +417,7 @@ export function ShootForm({
                 )}
               </div>
             )}
-            {f.date !== target.shoot.date && target.shoot.status === "PLANNED" && f.status === "PLANNED" && (
+            {f.date !== target.shoot.date && shownStatus === "RESCHEDULED" && target.shoot.status === "PLANNED" && (
               <p className="mt-1 text-xs text-muted">Changing the date marks this shoot as Rescheduled.</p>
             )}
           </div>
@@ -428,6 +444,7 @@ export function ShootForm({
             setF((prev) =>
               prev ? { ...prev, date: slot.date, startTime: slot.startTime ?? "", endTime: slot.endTime ?? "", status: prev.status === "DATE_HOLD" ? "DATE_HOLD" : "RESCHEDULED" } : prev,
             );
+            setUsedReschedule(true);
             setRescheduling(false);
           }}
         />

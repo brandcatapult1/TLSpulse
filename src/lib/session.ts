@@ -4,7 +4,7 @@ import { SignJWT, jwtVerify } from "jose";
 export const SESSION_COOKIE = "tlsp_session";
 export const SESSION_MAX_AGE = 60 * 60 * 24 * 7; // 7 days
 
-export type Role = "ADMIN" | "USER" | "CREW";
+export type Role = "ADMIN" | "USER" | "CREW" | "REQUESTER"; // REQUESTER is derived, never stored
 export type SessionClaims = { sub: string; role: Role; name: string; mustChangePw: boolean };
 
 function secret() {

@@ -4,6 +4,7 @@ import { PrismaClient, ShootType, ShootStatus } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import fs from "fs";
 import { tempPassword } from "../src/lib/passwords";
+import { RESCHEDULE_REQUESTER_EMAIL } from "../src/lib/permissions";
 
 const db = new PrismaClient();
 const dbDate = (ymd: string) => new Date(`${ymd}T00:00:00Z`);
@@ -26,6 +27,11 @@ async function main() {
     data: { name: "Dhruv", email: "dhruv@tls.local", role: "USER", passwordHash: await bcrypt.hash(userPw, 10) },
   });
   const crewPw = tempPassword();
+  // The reschedule requester: a normal User account that the app limits to requests.
+  const requesterPw = tempPassword();
+  await db.user.create({
+    data: { name: "Medha", email: RESCHEDULE_REQUESTER_EMAIL, role: "USER", passwordHash: await bcrypt.hash(requesterPw, 10) },
+  });
 
   // Internal/External is a property of the team; members inherit it.
   const teamDefs: [string, "INTERNAL" | "EXTERNAL", [string, string][]][] = [
@@ -112,7 +118,7 @@ async function main() {
     "seed-credentials.local.txt",
     `TLS Pulse — local logins (created ${new Date().toLocaleString("en-IN")})\n` +
       `Re-running the seed replaces these. You'll be asked to set your own password on first login.\n\n` +
-      `Admin  vaibhav@tls.local  ${adminPw}\nUser   dhruv@tls.local    ${userPw}\nCrew   rohit@tls.local    ${crewPw}   (Rohit — crew logins are switched off for now)\n\nPublic calendar: ${appUrl}/bookings\n`,
+      `Admin  vaibhav@tls.local  ${adminPw}\nUser   dhruv@tls.local    ${userPw}\nMedha  ${RESCHEDULE_REQUESTER_EMAIL}  ${requesterPw}   (reschedule requests only)\nCrew   rohit@tls.local    ${crewPw}   (Rohit — crew logins are switched off for now)\n\nPublic calendar: ${appUrl}/bookings\n`,
   );
   console.log(`Seeded ${rows.length} shoots for ${ym}. Credentials → seed-credentials.local.txt`);
 }

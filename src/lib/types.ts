@@ -1,6 +1,24 @@
 // Client-safe shapes shared by API routes and UI.
 export type ShootType = "SOCIAL_MEDIA" | "REAL_TIME_VISIT";
-export type ShootStatus = "PLANNED" | "RESCHEDULED" | "CANCELLED" | "DATE_HOLD";
+export type ShootStatus = "PLANNED" | "RESCHEDULED" | "CANCELLED" | "DATE_HOLD" | "BACKDATED_RESCHEDULED";
+export type RequestStatus = "PENDING" | "APPROVED" | "REJECTED";
+export type RescheduleRequestDTO = {
+  id: string;
+  shootId: string;
+  brandName: string;
+  shootType: ShootType;
+  from: { date: string; startTime: string | null; endTime: string | null };
+  to: { date: string; startTime: string | null; endTime: string | null };
+  /** Where the booking is now; may differ from `from` if it was changed after the request. */
+  current: { date: string; startTime: string | null; endTime: string | null; status: ShootStatus };
+  reason: string;
+  status: RequestStatus;
+  requestedBy: string;
+  createdAt: string;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  decisionNote: string | null;
+};
 export type Engagement = "INTERNAL" | "EXTERNAL";
 export type ActiveState = "ACTIVE" | "INACTIVE";
 
