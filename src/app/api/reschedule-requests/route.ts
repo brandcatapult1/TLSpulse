@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { fmtShort, toDbDate, ymd } from "@/lib/dates";
 import { bad, readJson } from "@/lib/http";
+import { needsRescheduleRequest } from "@/lib/permissions";
 import { listRequests } from "@/lib/reschedule-requests";
 import { getShoot, toShootDTO } from "@/lib/shoots";
 import { firstError, RescheduleRequestCreate } from "@/lib/validators";
@@ -33,9 +34,10 @@ export async function POST(req: NextRequest) {
   const shoot = toShootDTO(row);
   if (shoot.status === "CANCELLED") return bad("A cancelled shoot can't be rescheduled");
   if (input.date === shoot.date && input.startTime === shoot.startTime && input.endTime === shoot.endTime) return bad("Pick a new date or time");
-  // A past date is only possible when correcting a booking that is already past (an Admin approves it).
-  const today = ymd(new Date());
-  if (input.date !== shoot.date && input.date < today && shoot.date >= today) return bad("A shoot can't be moved to a past date");
+  // Requests are only for past bookings; others are changed directly. The new date may be past or future.
+  if (!needsRescheduleRequest(g.user.role, shoot.date, ymd(new Date()))) {
+    return bad("This booking's date hasn't passed, so you can edit it directly");
+  }
 
   const waiting = "There is already a request waiting for this booking";
   if (await db.rescheduleRequest.findFirst({ where: { shootId: shoot.id, status: "PENDING" } })) return bad(waiting, 409);

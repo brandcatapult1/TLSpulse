@@ -70,7 +70,7 @@ export function UsersPage({ meId }: { meId: string }) {
               <Td className="hidden text-muted sm:table-cell">{u.email}</Td>
               <Td>
                 <Pill className={ROLE_PILL[u.role][1]}>{ROLE_PILL[u.role][0]}</Pill>
-                {effectiveRole(u.role, u.email) === "REQUESTER" && <span className="ml-1.5 text-xs text-muted">Reschedule requests only</span>}
+                {effectiveRole(u.role, u.email) === "REQUESTER" && <span className="ml-1.5 text-xs text-muted">Past bookings need approval</span>}
                 {u.role === "CREW" && u.resource && <span className="ml-1.5 text-xs text-muted">{u.resource.role}</span>}
               </Td>
               <Td className="hidden md:table-cell">

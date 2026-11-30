@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { can, effectiveRole } from "@/lib/permissions";
+import { can, effectiveRole, needsRescheduleRequest } from "@/lib/permissions";
 import { resolveStatus } from "@/lib/shoot-status";
 import { ShootCreate } from "@/lib/validators";
 
@@ -37,9 +37,17 @@ describe("reschedule requester", () => {
     expect(effectiveRole("USER", "someone@thelightscapestudio.com")).toBe("USER");
     expect(effectiveRole("ADMIN", "medha@thelightscapestudio.com")).toBe("ADMIN");
   });
-  it("can view and request, but not change anything", () => {
-    for (const a of ["calendar.view", "report.view", "shoot.requestReschedule"] as const) expect(can("REQUESTER", a)).toBe(true);
-    for (const a of ["shoot.create", "shoot.edit", "shoot.cancel", "shoot.delete", "brand.edit", "user.manage"] as const) expect(can("REQUESTER", a)).toBe(false);
+  it("has everything a User has, plus requests", () => {
+    for (const a of ["shoot.create", "shoot.edit", "shoot.cancel", "shoot.assign", "brand.edit", "shoot.requestReschedule"] as const) expect(can("REQUESTER", a)).toBe(true);
+    for (const a of ["shoot.delete", "shoot.backdate", "user.manage"] as const) expect(can("REQUESTER", a)).toBe(false);
     expect(can("USER", "shoot.requestReschedule")).toBe(false);
+  });
+  it("needs approval only once a booking's date has passed", () => {
+    const today = "2026-11-30";
+    expect(needsRescheduleRequest("REQUESTER", "2026-11-29", today)).toBe(true);
+    expect(needsRescheduleRequest("REQUESTER", today, today)).toBe(false);
+    expect(needsRescheduleRequest("REQUESTER", "2026-12-01", today)).toBe(false);
+    expect(needsRescheduleRequest("USER", "2026-11-29", today)).toBe(false);
+    expect(needsRescheduleRequest("ADMIN", "2026-11-29", today)).toBe(false);
   });
 });

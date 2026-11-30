@@ -11,9 +11,6 @@ export const CREW_LOGIN_ENABLED = false;
 // Crew (a resource's own login) is view-only, and every query is scoped to their shoots.
 const CREW = ["calendar.view", "shoot.view", "report.view"] as const;
 
-// The reschedule requester sees the calendar and reports, and can only ask for a booking to be moved.
-const REQUESTER = [...CREW, "brand.view", "resource.view", "team.view", "conflicts.check", "shoot.requestReschedule"] as const;
-
 const USER = [
   ...CREW,
   "conflicts.check",
@@ -26,6 +23,10 @@ const USER = [
   "resource.view",
   "team.view",
 ] as const;
+
+// The reschedule requester works like a User, except that past bookings can't be changed directly
+// (see needsRescheduleRequest): a change to one is requested and an Admin approves it.
+const REQUESTER = [...USER, "shoot.requestReschedule"] as const;
 
 const ADMIN = [
   ...USER,
@@ -44,10 +45,10 @@ export type Action = (typeof ADMIN)[number] | (typeof REQUESTER)[number];
 
 const ALLOWED: Record<Role, ReadonlySet<string>> = { CREW: new Set(CREW), REQUESTER: new Set(REQUESTER), USER: new Set(USER), ADMIN: new Set(ADMIN) };
 
-/** The one account that sends reschedule requests instead of editing bookings. */
+/** The one account that must request changes to past bookings. */
 export const RESCHEDULE_REQUESTER_EMAIL = "medha@thelightscapestudio.com";
 
-/** The role the app enforces. A "User" account with the requester's email is request-only. */
+/** The role the app enforces: a "User" account with the requester's email becomes the requester. */
 export function effectiveRole(role: "ADMIN" | "USER" | "CREW", email: string): Role {
   return role === "USER" && email.trim().toLowerCase() === RESCHEDULE_REQUESTER_EMAIL ? "REQUESTER" : role;
 }
@@ -62,5 +63,11 @@ export function can(role: Role, action: Action): boolean {
  */
 export const canMoveToPast = (role: Role, currentDate: string, today: string) => can(role, "shoot.backdate") && currentDate < today;
 
+/**
+ * Whether this person must ask an Admin instead of changing the booking: the requester, once the
+ * booking's date has passed. Today's bookings haven't passed. Dates are "YYYY-MM-DD".
+ */
+export const needsRescheduleRequest = (role: Role, bookingDate: string, today: string) => can(role, "shoot.requestReschedule") && bookingDate < today;
+
 /** Sections shown in the sidebar for each role. */
-export const canSeeMasters = (role: Role) => role === "ADMIN" || role === "USER";
+export const canSeeMasters = (role: Role) => role !== "CREW";

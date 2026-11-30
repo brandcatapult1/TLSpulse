@@ -6,7 +6,7 @@ import { clashMessage } from "./clash-message";
 import { clashKey, isClash } from "./conflicts";
 import { db } from "./db";
 import { fmtShort, fmtTimeRange, fromDbDate, toDbDate, ymd } from "./dates";
-import { canMoveToPast } from "./permissions";
+import { canMoveToPast, needsRescheduleRequest } from "./permissions";
 import { resolveStatus } from "./shoot-status";
 import { checkConflicts, getShoot, shootInclude, toShootDTO } from "./shoots";
 import type { ShootPatch } from "./validators";
@@ -20,6 +20,9 @@ export async function updateShoot(user: CurrentUser, id: string, patch: z.infer<
   const before = await getShoot(id);
   if (!before) return fail("Shoot not found", 404);
   const prev = toShootDTO(before);
+  if (needsRescheduleRequest(user.role, prev.date, ymd(new Date()))) {
+    return fail("This booking's date has passed. Send a reschedule request for an Admin to approve.", 403);
+  }
   // Cancelling is final: a cancelled shoot can't go back to Planned/Rescheduled.
   if (prev.status === "CANCELLED" && patch.status && patch.status !== "CANCELLED") {
     return fail("A cancelled shoot can't be restored. Create a new shoot instead.", 400);

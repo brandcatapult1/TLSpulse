@@ -60,12 +60,12 @@ export function RequestsPage({ isAdmin }: { isAdmin: boolean }) {
     <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6">
       <PageHeader
         title="Reschedule requests"
-        subtitle={isAdmin ? `${waiting} waiting for your decision. Approving moves the booking.` : "Requests you've sent. To send one, open a booking on the calendar."}
+        subtitle={isAdmin ? `${waiting} waiting for your decision. Approving moves the booking.` : "Requests you've sent. To send one, open a past booking on the calendar."}
       />
       {!requests ? (
         <Skeleton className="h-48" />
       ) : requests.length === 0 ? (
-        <EmptyState title="No requests yet" hint={isAdmin ? "New reschedule requests will appear here." : "Open a booking and choose Request Reschedule."} />
+        <EmptyState title="No requests yet" hint={isAdmin ? "New reschedule requests will appear here." : "Open a past booking and choose Request Reschedule."} />
       ) : (
         <ul className="space-y-3">
           {requests.map((r) => (

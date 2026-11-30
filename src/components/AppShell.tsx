@@ -44,7 +44,7 @@ const COLLAPSE_KEY = "tlsp.sidebar.collapsed";
 const REQUESTS: NavItem = { href: "/requests", label: "Requests", Icon: CalendarClock };
 
 type Role = "ADMIN" | "USER" | "CREW" | "REQUESTER";
-const ROLE_LABEL: Record<Role, string> = { ADMIN: "Admin", USER: "User", CREW: "Crew", REQUESTER: "Reschedule requests" };
+const ROLE_LABEL: Record<Role, string> = { ADMIN: "Admin", USER: "User", CREW: "Crew", REQUESTER: "User" };
 // Crew see only their own calendar and report.
 const CREW_NAV: NavItem[] = [
   { href: "/", label: "My calendar", Icon: CalendarDays },
@@ -54,8 +54,7 @@ function navFor(role: Role, pending = 0) {
   if (role === "CREW") return CREW_NAV;
   if (role === "USER") return NAV;
   const requests = { ...REQUESTS, badge: pending };
-  // The requester has no Brands or Resources screens.
-  return role === "REQUESTER" ? [NAV[0], requests, NAV[1]] : [NAV[0], requests, ...NAV.slice(1)];
+  return [NAV[0], requests, ...NAV.slice(1)];
 }
 
 export function AppShell({ name, role, children }: { name: string; role: Role; children: React.ReactNode }) {

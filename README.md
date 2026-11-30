@@ -19,9 +19,9 @@ tool for scheduling Social Media Shoots and Real Time Visits, deploying crew, an
   already-past booking to any date to correct it.
 - **Back Dated Rescheduled**: when an Admin reschedules a booking whose date has passed, it gets this status
   (pink, history icon) and can be filtered in Reports. Public pages show it as Rescheduled.
-- **Reschedule requests**: `medha@thelightscapestudio.com` (added as a normal User) can't edit bookings; they
-  request a new date/time with a reason, and an Admin approves or rejects it under **Requests**. The email is set
-  in `src/lib/permissions.ts`.
+- **Reschedule requests**: `medha@thelightscapestudio.com` (added as a normal User) works like a User on bookings
+  dated today or later. Past bookings can't be changed directly: they request a new date/time with a reason, and an
+  Admin approves or rejects it under **Requests**. The email is set in `src/lib/permissions.ts`.
 - **Roles**: Admin and User log in. (A Crew login role exists but is switched off: `CREW_LOGIN_ENABLED` in `src/lib/permissions.ts`.)
 
 Stack: Next.js 15 (App Router, TypeScript), Tailwind CSS 4, Prisma 6, PostgreSQL 16, TipTap, Google Maps JS API.

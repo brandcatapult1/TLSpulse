@@ -67,8 +67,11 @@ export function ShootDrawer({
   const current = detail?.shoot ?? shoot;
   const cancelled = current.status === "CANCELLED";
   const waiting = detail?.pendingRequest ?? null;
+  const past = current.date < ymd(new Date());
   // An Admin moving a booking whose date has passed is a back dated reschedule.
-  const backdating = isAdmin && current.date < ymd(new Date());
+  const backdating = isAdmin && past;
+  // The requester changes upcoming bookings directly, but can only ask about past ones.
+  const requestOnly = canRequest && past;
 
   // Cancelling is final; there is no restore.
   async function cancelShoot() {
@@ -106,7 +109,7 @@ export function ShootDrawer({
         onClose={onClose}
         title={<span className="text-lg">{current.brandName}</span>}
         footer={
-          canRequest ? (
+          requestOnly ? (
             cancelled ? undefined : (
               <Button className="w-full" disabled={!detail || !!waiting} onClick={() => setRequesting(true)}>
                 <CalendarClock size={15} /> {waiting ? "Request waiting for approval" : "Request Reschedule"}

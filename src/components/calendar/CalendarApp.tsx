@@ -180,7 +180,7 @@ export function CalendarApp({ isAdmin, readOnly = false, canRequest = false, isC
         onOpenShoot={setOpen}
         onCreateAt={readOnly ? undefined : (date) => (date < today ? toast("Shoots can't be added on past dates", "warn") : newShootOn(date))}
         onMove={readOnly ? undefined : (shoot, to) => setMove({ shoot, to })}
-        canDropOn={(shoot, date) => date >= today || canMoveToPast(isAdmin ? "ADMIN" : "USER", shoot.date, today)}
+        canDropOn={(shoot, date) => !(canRequest && shoot.date < today) && (date >= today || canMoveToPast(isAdmin ? "ADMIN" : "USER", shoot.date, today))}
         mineLabel={isCrew ? "My shoots" : undefined}
         selectedDate={selectedDate}
         onSelectDate={setSelectedDate}
