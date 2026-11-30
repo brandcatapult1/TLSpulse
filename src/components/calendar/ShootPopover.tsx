@@ -3,7 +3,7 @@
 import { MapPin } from "lucide-react";
 import { fmtTimeRange } from "@/lib/dates";
 import type { ShootDTO } from "@/lib/types";
-import { STATUS_META, TYPE_META } from "@/lib/ui-meta";
+import { ADDED_META, STATUS_META, TYPE_META } from "@/lib/ui-meta";
 
 /** Desktop hover quick-preview (PRD §10). Positioned next to the hovered card. */
 export function ShootPopover({ shoot, rect, publicView }: { shoot: ShootDTO; rect: DOMRect; publicView?: boolean }) {
@@ -18,6 +18,7 @@ export function ShootPopover({ shoot, rect, publicView }: { shoot: ShootDTO; rec
       {shoot.status !== "PLANNED" && (
         <div className={`text-xs font-medium ${STATUS_META[shoot.status].text}`}>{STATUS_META[shoot.status].label}</div>
       )}
+      {shoot.addedBackDated && <div className={`text-xs font-medium ${ADDED_META.text}`}>{ADDED_META.label}</div>}
       {shoot.startTime && <div className="tabular mt-1.5 text-xs">{fmtTimeRange(shoot.startTime, shoot.endTime)}</div>}
       <div className="mt-2.5 text-[11px] font-semibold tracking-wide text-muted uppercase">Deployed</div>
       {shoot.resources.length ? (

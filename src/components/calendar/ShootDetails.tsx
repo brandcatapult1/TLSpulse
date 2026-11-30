@@ -1,9 +1,9 @@
 import clsx from "clsx";
-import { AlertTriangle, CalendarDays, Clock, ExternalLink, MapPin } from "lucide-react";
+import { AlertTriangle, CalendarDays, CalendarPlus, Clock, ExternalLink, MapPin } from "lucide-react";
 import { fmtLong, fmtTimeRange } from "@/lib/dates";
 import { mapsUrl } from "@/lib/maps-url";
 import type { ShootDTO } from "@/lib/types";
-import { STATUS_META, TYPE_META } from "@/lib/ui-meta";
+import { ADDED_META, STATUS_META, TYPE_META } from "@/lib/ui-meta";
 import { RichText } from "../RichText";
 import { Pill } from "../ui";
 
@@ -17,7 +17,12 @@ export function ShootDetails({ shoot, publicView }: { shoot: ShootDTO; publicVie
         <Pill className={meta.pill}>
           <meta.Icon size={12} /> {meta.label}
         </Pill>
-        {(!publicView || shoot.status !== "PLANNED") && <Pill className={status.pill}>{status.label}</Pill>}
+        {(!publicView || shoot.status !== "PLANNED") && !(shoot.addedBackDated && shoot.status === "PLANNED") && <Pill className={status.pill}>{status.label}</Pill>}
+        {!publicView && shoot.addedBackDated && (
+          <Pill className={ADDED_META.pill}>
+            <CalendarPlus size={12} /> {ADDED_META.label}
+          </Pill>
+        )}
       </div>
 
       <dl className="space-y-2.5 text-sm">

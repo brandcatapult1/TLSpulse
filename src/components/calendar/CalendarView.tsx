@@ -26,6 +26,8 @@ type Props = {
   onToday: () => void;
   onOpenShoot: (s: ShootDTO) => void;
   onCreateAt?: (date: string) => void;
+  /** Whether a new shoot can be added on a date. Defaults to today or later. */
+  canCreateOn?: (date: string) => boolean;
   onMove?: (s: ShootDTO, date: string) => void;
   /** Whether a dragged shoot may be dropped on a date. Defaults to today or later. */
   canDropOn?: (s: ShootDTO, date: string) => boolean;
@@ -62,6 +64,7 @@ export function CalendarView(p: Props) {
   };
   useEffect(() => () => void (hoverTimer.current && clearTimeout(hoverTimer.current)), []);
 
+  const creatable = (date: string) => !!p.onCreateAt && (p.canCreateOn ? p.canCreateOn(date) : date >= p.today);
   const canDrag = !p.publicView && !!p.onMove;
   const canDrop = (s: ShootDTO, date: string) => (p.canDropOn ? p.canDropOn(s, date) : date >= p.today);
 
@@ -145,7 +148,7 @@ export function CalendarView(p: Props) {
                   i % 7 !== 6 && "border-r",
                   i < 35 && "border-b",
                   outside && "bg-soft/40",
-                  p.onCreateAt && key >= p.today && "cursor-pointer hover:bg-soft/50",
+                  creatable(key) && "cursor-pointer hover:bg-soft/50",
                   dropTarget === key && "bg-social-bg/60 ring-2 ring-social ring-inset",
                 )}
               >
@@ -164,7 +167,7 @@ export function CalendarView(p: Props) {
                       <span className="hidden xl:inline"> shoots</span>
                     </span>
                   )}
-                  {p.onCreateAt && live <= 1 && key >= p.today && <Plus size={13} className="text-muted opacity-0 transition-opacity group-hover:opacity-100" />}
+                  {creatable(key) && live <= 1 && <Plus size={13} className="text-muted opacity-0 transition-opacity group-hover:opacity-100" />}
                 </div>
                 {visible.map((s) => (
                   <ShootCard

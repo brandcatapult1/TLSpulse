@@ -15,10 +15,12 @@ tool for scheduling Social Media Shoots and Real Time Visits, deploying crew, an
 - **Reports**: Day / Week / Month / custom range; by resource, team (with shoot times), brand; unassigned shoots; CSV.
 - **Public pages**: `/bookings` read-only studio calendar (Admin on/off switch) and `/crew`, where crew enter
   their mobile or email to see only their own shoots.
-- **Past bookings**: nothing new can be created or moved into the past, except that an Admin can move an
-  already-past booking to any date to correct it.
+- **Past bookings**: only an Admin can add one, or move an already-past booking to any date to correct it.
+  Today's and future bookings can't be moved into the past.
 - **Back Dated Rescheduled**: when an Admin reschedules a booking whose date has passed, it gets this status
   (pink, history icon) and can be filtered in Reports. Public pages show it as Rescheduled.
+- **Back Dated Added**: only an Admin can add a booking on a past date. It is permanently marked (teal,
+  calendar-plus icon), has its own filter in Reports, and the mark is never shown on public pages.
 - **Reschedule requests**: `medha@thelightscapestudio.com` (added as a normal User) works like a User on bookings
   dated today or later. Past bookings can't be changed directly: they request a new date/time with a reason, and an
   Admin approves or rejects it under **Requests**. The email is set in `src/lib/permissions.ts`.

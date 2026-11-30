@@ -5,6 +5,7 @@ import { clashMessage } from "@/lib/clash-message";
 import { isClash } from "@/lib/conflicts";
 import { db } from "@/lib/db";
 import { fmtShort, isYmd, toDbDate, ymd } from "@/lib/dates";
+import { canCreateOn } from "@/lib/permissions";
 import { checkConflicts, listShoots, shootInclude, toShootDTO } from "@/lib/shoots";
 import { firstError, ShootCreate } from "@/lib/validators";
 
@@ -24,7 +25,10 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return NextResponse.json({ error: firstError(parsed.error) }, { status: 400 });
   const input = parsed.data;
 
-  if (input.date < ymd(new Date())) return NextResponse.json({ error: "Shoots can't be created on a past date" }, { status: 400 });
+  const today = ymd(new Date());
+  if (!canCreateOn(g.user.role, input.date, today)) return NextResponse.json({ error: "Shoots can't be created on a past date" }, { status: 400 });
+  const backDated = input.date < today;
+  if (backDated && input.status === "DATE_HOLD") return NextResponse.json({ error: "A past date can't be a date hold" }, { status: 400 });
 
   const brand = await db.brand.findUnique({ where: { id: input.brandId } });
   if (!brand) return NextResponse.json({ error: "Brand not found" }, { status: 400 });
@@ -52,6 +56,7 @@ export async function POST(req: NextRequest) {
       locationPlaceId: input.locationPlaceId,
       notes: input.notes,
       status: input.status ?? "PLANNED",
+      addedBackDated: backDated,
       createdById: g.user.id,
       updatedById: g.user.id,
       assignments: { create: resourceIds.map((resourceId) => ({ resourceId, createdById: g.user.id })) },
@@ -62,10 +67,10 @@ export async function POST(req: NextRequest) {
   const dto = toShootDTO(shoot);
   await writeAudit({
     actorId: g.user.id,
-    action: "SHOOT_CREATED",
+    action: backDated ? "SHOOT_BACKDATED_ADDED" : "SHOOT_CREATED",
     entity: "shoot",
     entityId: shoot.id,
-    summary: `${g.user.name} created ${brand.name} shoot — ${fmtShort(input.date)}${dto.resources.length ? ` with ${dto.resources.map((r) => r.name).join(", ")}` : ""}`,
+    summary: `${g.user.name} ${backDated ? "added a back dated" : "created"} ${brand.name} shoot — ${fmtShort(input.date)}${dto.resources.length ? ` with ${dto.resources.map((r) => r.name).join(", ")}` : ""}`,
   });
   return NextResponse.json({ shoot: dto, warnings }, { status: 201 });
 }

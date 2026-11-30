@@ -6,7 +6,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { fmtDayMonth, gridRange, monthKey, parseMonth, sortShoots, ymd } from "@/lib/dates";
-import { canMoveToPast } from "@/lib/permissions";
+import { canCreateOn, canMoveToPast } from "@/lib/permissions";
 import { resolveStatus } from "@/lib/shoot-status";
 import type { ShootDTO } from "@/lib/types";
 import { ShootForm, type FormTarget } from "../shoot/ShootForm";
@@ -105,8 +105,9 @@ export function CalendarApp({ isAdmin, readOnly = false, canRequest = false, isC
     setSelectedDate(isSameMonth(new Date(), m) ? ymd(new Date()) : ymd(m));
   }, []);
 
-  // New shoots can't be in the past: default to today when the chosen day has gone.
-  const newShootOn = useCallback((date: string) => setForm({ mode: "create", date: date < ymd(new Date()) ? ymd(new Date()) : date }), []);
+  // Only Admins can add past bookings: for everyone else, default to today when the chosen day has gone.
+  const role = isAdmin ? "ADMIN" : "USER";
+  const newShootOn = useCallback((date: string) => setForm({ mode: "create", date: canCreateOn(role, date, ymd(new Date())) ? date : ymd(new Date()) }), [role]);
 
   const overlayOpen = !!(open || form || move);
   useEffect(() => {
@@ -178,7 +179,8 @@ export function CalendarApp({ isAdmin, readOnly = false, canRequest = false, isC
         onNext={() => goto(addMonths(month, 1))}
         onToday={() => goto(parseMonth(null))}
         onOpenShoot={setOpen}
-        onCreateAt={readOnly ? undefined : (date) => (date < today ? toast("Shoots can't be added on past dates", "warn") : newShootOn(date))}
+        onCreateAt={readOnly ? undefined : (date) => (canCreateOn(role, date, today) ? newShootOn(date) : toast("Shoots can't be added on past dates", "warn"))}
+        canCreateOn={(date) => canCreateOn(role, date, today)}
         onMove={readOnly ? undefined : (shoot, to) => setMove({ shoot, to })}
         canDropOn={(shoot, date) => !(canRequest && shoot.date < today) && (date >= today || canMoveToPast(isAdmin ? "ADMIN" : "USER", shoot.date, today))}
         mineLabel={isCrew ? "My shoots" : undefined}
@@ -203,7 +205,7 @@ export function CalendarApp({ isAdmin, readOnly = false, canRequest = false, isC
             </button>
             {!readOnly && (
               <span className="hidden md:block">
-                <Button onClick={() => newShootOn(isSameMonth(new Date(), month) ? today : ymd(month))}>
+                <Button onClick={() => newShootOn(isSameMonth(new Date(), month) || ymd(month) < today ? today : ymd(month))}>
                   <Plus size={16} /> New Shoot
                 </Button>
               </span>

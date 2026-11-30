@@ -1,10 +1,10 @@
 "use client";
 
 import clsx from "clsx";
-import { History, RotateCcw, Users } from "lucide-react";
+import { CalendarPlus, History, RotateCcw, Users } from "lucide-react";
 import { fmtTime, fmtTimeRange } from "@/lib/dates";
 import type { ShootDTO } from "@/lib/types";
-import { HOLD_CARD, STATUS_META, TYPE_META } from "@/lib/ui-meta";
+import { ADDED_META, HOLD_CARD, STATUS_META, TYPE_META } from "@/lib/ui-meta";
 
 /** Resource indicator (PRD §12): count when staffed, amber "Unassigned" otherwise. */
 export function CrewBadge({ shoot, publicView }: { shoot: ShootDTO; publicView?: boolean }) {
@@ -61,6 +61,7 @@ export function ShootCard({
         meta.card,
         shoot.status === "DATE_HOLD" && HOLD_CARD,
         cancelled && "opacity-50",
+        shoot.addedBackDated && "ring-1 ring-added ring-inset",
         shoot.status === "BACKDATED_RESCHEDULED" && "ring-1 ring-backdated ring-inset",
         draggable && "cursor-grab active:cursor-grabbing",
       )}
@@ -69,6 +70,7 @@ export function ShootCard({
         <span className={clsx("min-w-0 flex-1 truncate font-semibold", cancelled && "line-through")}>{shoot.brandName}</span>
         {shoot.status === "RESCHEDULED" && <RotateCcw size={10} className="shrink-0 text-info" aria-label="Rescheduled" />}
         {shoot.status === "BACKDATED_RESCHEDULED" && <History size={11} className="shrink-0 text-backdated" aria-label="Back Dated Rescheduled" />}
+        {shoot.addedBackDated && <CalendarPlus size={11} className="shrink-0 text-added" aria-label="Back Dated Added" />}
         {!cancelled && shoot.resources.length > 0 && (
           <span className="hidden lg:inline-flex">
             <CrewBadge shoot={shoot} />
@@ -120,6 +122,11 @@ export function ShootRow({ shoot, onOpen, publicView }: { shoot: ShootDTO; onOpe
         <span className={clsx("block truncate font-semibold", cancelled && "line-through")}>{shoot.brandName}</span>
         <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs">
           <span className={meta.text}>{meta.label}</span>
+          {shoot.addedBackDated && (
+            <span className={clsx("inline-flex items-center gap-1 font-medium", ADDED_META.text)}>
+              <CalendarPlus size={11} /> {ADDED_META.label}
+            </span>
+          )}
           {shoot.status !== "PLANNED" && (
             <span className={clsx("inline-flex items-center gap-1 font-medium", STATUS_META[shoot.status].text)}>
               {shoot.status === "BACKDATED_RESCHEDULED" && <History size={11} />}

@@ -1,14 +1,14 @@
 "use client";
 
 import clsx from "clsx";
-import { CalendarCheck, CalendarClock, History, XCircle } from "lucide-react";
+import { CalendarCheck, CalendarClock, CalendarPlus, History, XCircle } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { plusHour, ymd } from "@/lib/dates";
-import { canMoveToPast } from "@/lib/permissions";
+import { canCreateOn, canMoveToPast } from "@/lib/permissions";
 import { resolveStatus } from "@/lib/shoot-status";
 import type { ConflictReport, ShootDTO, ShootStatus, ShootType } from "@/lib/types";
-import { STATUS_META, TYPE_META } from "@/lib/ui-meta";
+import { ADDED_META, STATUS_META, TYPE_META } from "@/lib/ui-meta";
 import { Dialog, Drawer } from "../Overlay";
 import { RichTextEditor } from "../RichTextEditor";
 import { Button, FieldError, FormError, Input, Label, Pill } from "../ui";
@@ -100,6 +100,7 @@ export function ShootForm({
 
   // Admins correcting an already-past booking may pick any date.
   const allowPast = target?.mode === "edit" && canMoveToPast(isAdmin ? "ADMIN" : "USER", target.shoot.date, ymd(new Date()));
+  const canAddPast = target?.mode === "create" && canCreateOn(isAdmin ? "ADMIN" : "USER", "", ymd(new Date()));
   const shootId = target?.mode === "edit" ? target.shoot.id : null;
   const allIds = useMemo(() => [...new Set([...masters.resources.map((r) => r.id), ...(f?.resourceIds ?? [])])], [masters.resources, f?.resourceIds]);
 
@@ -154,7 +155,7 @@ export function ShootForm({
     const dateChanged = target!.mode === "create" || f.date !== target!.shoot.date;
     if (!f.date) errs.date = "Pick a date";
     else if (!/^\d{4}-\d{2}-\d{2}$/.test(f.date)) errs.date = "Enter a valid date";
-    else if (dateChanged && !allowPast && f.date < todayKey) errs.date = "Pick today or a future date";
+    else if (dateChanged && !allowPast && !canAddPast && f.date < todayKey) errs.date = "Pick today or a future date";
     if (f.endTime && !f.startTime) errs.time = "Add a start time, or clear the end time";
     else if (f.startTime && f.endTime && f.endTime <= f.startTime) errs.time = "End time must be after start time";
     if (f.location.trim().length > 200) errs.location = "Location must be 200 characters or fewer";
@@ -186,7 +187,7 @@ export function ShootForm({
         notes: f.notes,
         resourceIds: f.resourceIds,
         // New shoots are Planned unless marked as a date hold; edits send the chosen status.
-        ...(target!.mode === "edit" ? { status: f.status, reschedule: usedReschedule } : f.status === "DATE_HOLD" ? { status: "DATE_HOLD" } : {}),
+        ...(target!.mode === "edit" ? { status: f.status, reschedule: usedReschedule } : f.status === "DATE_HOLD" && !addingPast ? { status: "DATE_HOLD" } : {}),
       };
       const { shoot } =
         target!.mode === "create"
@@ -201,6 +202,7 @@ export function ShootForm({
   }
 
   const isEdit = target.mode === "edit";
+  const addingPast = canAddPast && !!f.date && f.date < ymd(new Date());
   const backdating = isAdmin && target.mode === "edit" && target.shoot.date < ymd(new Date());
   // The status the server will save, so the pill doesn't change after saving.
   const shownStatus = isEdit
@@ -300,11 +302,16 @@ export function ShootForm({
           <Input
             id="date"
             type="date"
-            // Past dates can't be picked, except by an Admin correcting a past booking (others may keep its own date).
-            min={allowPast ? undefined : isEdit && target.shoot.date < ymd(new Date()) ? target.shoot.date : ymd(new Date())}
+            // Past dates are for Admins only: adding a past booking, or correcting one (others may keep its own date).
+            min={allowPast || canAddPast ? undefined : isEdit && target.shoot.date < ymd(new Date()) ? target.shoot.date : ymd(new Date())}
             value={f.date} onChange={(e) => set("date", e.target.value)} aria-invalid={fieldErr.date ? true : undefined} className={clsx(fieldErr.date && "border-danger")} />
           <FieldError message={fieldErr.date} />
-          {!isEdit && (
+          {addingPast && (
+            <p className="mt-2 flex items-start gap-2 rounded-lg bg-added/10 px-3 py-2 text-xs text-added">
+              <CalendarPlus size={14} className="mt-px shrink-0" /> This date has passed. The booking will be labelled Back Dated Added.
+            </p>
+          )}
+          {!isEdit && !addingPast && (
             <label className={clsx("mt-2 flex cursor-pointer items-start gap-2.5 rounded-xl border px-3 py-2.5 text-sm", f.status === "DATE_HOLD" ? "hold-stripes border-l border-hold" : "border-line")}>
               <input
                 type="checkbox"
@@ -390,6 +397,7 @@ export function ShootForm({
             <Label>Status</Label>
             <div className="flex items-center gap-2">
               <Pill className={STATUS_META[shownStatus].pill}>{STATUS_META[shownStatus].label}</Pill>
+              {target.shoot.addedBackDated && <Pill className={ADDED_META.pill}>{ADDED_META.label}</Pill>}
               {shownStatus !== target.shoot.status && <span className="text-xs text-muted">— saved when you press Save changes</span>}
             </div>
             {target.shoot.status === "CANCELLED" ? (

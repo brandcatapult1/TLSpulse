@@ -36,5 +36,11 @@ export const STATUS_META: Record<ShootStatus, { label: string; pill: string; tex
   BACKDATED_RESCHEDULED: { label: "Back Dated Rescheduled", pill: "bg-backdated/10 text-backdated", text: "text-backdated" },
 };
 
+export const ADDED_META = { label: "Back Dated Added", pill: "bg-added/10 text-added", text: "text-added" };
+
+/** Status in words, including the Back Dated Added mark (for CSV exports). */
+export const statusText = (s: { status: ShootStatus; addedBackDated?: boolean }) =>
+  !s.addedBackDated ? STATUS_META[s.status].label : s.status === "PLANNED" ? ADDED_META.label : `${STATUS_META[s.status].label}, ${ADDED_META.label}`;
+
 /** Tentative "date hold" shoots: striped yellow card with a dashed border (type colour stays on the left edge). */
 export const HOLD_CARD = "hold-stripes border-dashed";

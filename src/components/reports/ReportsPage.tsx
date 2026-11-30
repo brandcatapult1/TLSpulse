@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { AlertTriangle, Download, History, MapPin, X } from "lucide-react";
+import { AlertTriangle, CalendarPlus, Download, History, MapPin, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -9,7 +9,7 @@ import { api, downloadCsv } from "@/lib/api";
 import { fmtShort, fmtTimeRange } from "@/lib/dates";
 import { periodFromParams, periodLabel, periodQuery, type Period } from "@/lib/report-period";
 import type { BrandDTO, ResourceDTO, ShootStatus, ShootType, TeamDTO } from "@/lib/types";
-import { STATUS_META, TYPE_META } from "@/lib/ui-meta";
+import { ADDED_META, STATUS_META, statusText, TYPE_META } from "@/lib/ui-meta";
 import { Drawer } from "../Overlay";
 import { PeriodBar } from "./PeriodBar";
 import { Button, EmptyState, Pill, Select, Skeleton } from "../ui";
@@ -24,15 +24,17 @@ type ShootRow = {
   brandName: string;
   shootType: ShootType;
   status: ShootStatus;
+  addedBackDated?: boolean;
 };
 type Report = {
   period: Period & { label: string };
-  overview: Split & { cancelled: number; backdated: number; holds: number; resourcesUsed: number; unassigned: number };
+  overview: Split & { cancelled: number; backdated: number; added: number; holds: number; resourcesUsed: number; unassigned: number };
   byResource: (Split & { id: string; name: string; role: string; teamName: string })[];
   byTeam: { id: string; name: string; type: "INTERNAL" | "EXTERNAL"; assignments: number; shoots: number }[];
   byBrand: (Split & { id: string; name: string })[];
   unassigned: ShootRow[];
   backdated: ShootRow[];
+  added: ShootRow[];
 };
 type Drill = Split & {
   resource: { id: string; name: string; role: string; teamName: string };
@@ -177,6 +179,7 @@ export function ReportsPage() {
               Only {STATUS_META[s].label}
             </option>
           ))}
+          <option value="BACKDATED_ADDED">Only {ADDED_META.label}</option>
         </Select>
       </div>
       {activeFilters.length > 0 && (
@@ -195,19 +198,20 @@ export function ReportsPage() {
       {error && <EmptyState title="Couldn't load the report" hint={error} />}
 
       {/* Monthly overview (PRD §26) */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
         {o ? (
           <>
             <Tile label="Total shoots" value={o.total} />
             <Tile label="Social Media" value={o.social} dot="bg-social" />
             <Tile label="Real Time Visits" value={o.realtime} dot="bg-realtime" />
             <Tile label="Back dated" value={o.backdated} tone="text-backdated" hint={o.backdated ? "Click to filter" : undefined} hintTone="text-muted" onClick={() => setParam("status", params.get("status") === "BACKDATED_RESCHEDULED" ? null : "BACKDATED_RESCHEDULED")} />
+            <Tile label="Back dated added" value={o.added} tone="text-added" hint={o.added ? "Click to filter" : undefined} hintTone="text-muted" onClick={() => setParam("status", params.get("status") === "BACKDATED_ADDED" ? null : "BACKDATED_ADDED")} />
             <Tile label="Date holds" value={o.holds} tone="text-hold" hint={o.holds ? "Tentative, not confirmed" : undefined} hintTone="text-muted" />
             <Tile label="Cancelled" value={o.cancelled} tone="text-danger" />
             <Tile label="Resources used" value={o.resourcesUsed} hint={o.unassigned ? `${o.unassigned} shoot${o.unassigned > 1 ? "s" : ""} unassigned` : undefined} />
           </>
         ) : (
-          Array.from({ length: 7 }, (_, i) => <Skeleton key={i} className="h-[92px]" />)
+          Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="h-[92px]" />)
         )}
       </div>
 
@@ -295,7 +299,7 @@ export function ReportsPage() {
             ? () =>
             downloadCsv(`tls-pulse-unassigned-${fileTag}.csv`, [
               ["Date", "Time", "Brand", "Type", "Location", "Status"],
-              ...report.unassigned.map((s) => [s.date, fmtTimeRange(s.startTime, s.endTime), s.brandName, TYPE_META[s.shootType].short, s.location ?? "", STATUS_META[s.status].label]),
+              ...report.unassigned.map((s) => [s.date, fmtTimeRange(s.startTime, s.endTime), s.brandName, TYPE_META[s.shootType].short, s.location ?? "", statusText(s)]),
             ])
             : null
         }
@@ -354,12 +358,45 @@ export function ReportsPage() {
           onExport={() =>
             downloadCsv(`tls-pulse-back-dated-${fileTag}.csv`, [
               ["Date", "Time", "Brand", "Type", "Location", "Status"],
-              ...report.backdated.map((s) => [s.date, fmtTimeRange(s.startTime, s.endTime), s.brandName, TYPE_META[s.shootType].short, s.location ?? "", STATUS_META[s.status].label]),
+              ...report.backdated.map((s) => [s.date, fmtTimeRange(s.startTime, s.endTime), s.brandName, TYPE_META[s.shootType].short, s.location ?? "", statusText(s)]),
             ])
           }
         >
           <ul className="divide-y divide-line">
             {report.backdated.map((s) => (
+              <li key={s.id}>
+                <Link href={`/?m=${s.date.slice(0, 7)}&shoot=${s.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm hover:underline">
+                  <span className="tabular w-16 shrink-0">{fmtShort(s.date)}</span>
+                  <span className="font-medium">{s.brandName}</span>
+                  <Pill className={TYPE_META[s.shootType].pill}>{TYPE_META[s.shootType].short}</Pill>
+                  <span className="tabular ml-auto text-xs text-muted">{s.startTime ? fmtTimeRange(s.startTime, s.endTime) : "No time set"}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
+      {/* Bookings an Admin added after their date had passed */}
+      {report && report.added.length > 0 && (
+        <Card
+          className="mt-6"
+          title={
+            <span className="flex items-center gap-2 text-added">
+              <CalendarPlus size={16} /> {ADDED_META.label}
+              <span className="rounded-full bg-added/10 px-2 py-0.5 text-xs font-semibold">{report.added.length}</span>
+            </span>
+          }
+          subtitle="Bookings an Admin added after their date had passed."
+          onExport={() =>
+            downloadCsv(`tls-pulse-back-dated-added-${fileTag}.csv`, [
+              ["Date", "Time", "Brand", "Type", "Location", "Status"],
+              ...report.added.map((s) => [s.date, fmtTimeRange(s.startTime, s.endTime), s.brandName, TYPE_META[s.shootType].short, s.location ?? "", statusText(s)]),
+            ])
+          }
+        >
+          <ul className="divide-y divide-line">
+            {report.added.map((s) => (
               <li key={s.id}>
                 <Link href={`/?m=${s.date.slice(0, 7)}&shoot=${s.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm hover:underline">
                   <span className="tabular w-16 shrink-0">{fmtShort(s.date)}</span>

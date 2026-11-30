@@ -29,6 +29,7 @@ export function toShootDTO(s: ShootRow): ShootDTO {
     locationLng: s.locationLng,
     locationPlaceId: s.locationPlaceId,
     status: s.status,
+    addedBackDated: s.addedBackDated,
     notes: s.notes,
     resources: s.assignments.map((a) => ({
       id: a.resource.id,

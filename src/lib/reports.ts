@@ -9,6 +9,7 @@ export type ReportShoot = {
   brandName: string;
   shootType: ShootType;
   status: ShootStatus;
+  addedBackDated?: boolean;
   startTime: string | null;
   endTime: string | null;
   location: string | null;
@@ -21,6 +22,8 @@ export type ReportFilters = {
   resourceId?: string;
   teamId?: string;
   status?: ShootStatus;
+  /** Only bookings added after their date had passed. */
+  addedBackDated?: boolean;
 };
 
 type Split = { total: number; social: number; realtime: number };
@@ -36,6 +39,7 @@ export function applyFilters(shoots: ReportShoot[], f: ReportFilters) {
     (s) =>
       (!f.shootType || s.shootType === f.shootType) &&
       (!f.brandId || s.brandId === f.brandId) &&
+      (!f.addedBackDated || !!s.addedBackDated) &&
       (!f.resourceId || s.resources.some((r) => r.id === f.resourceId)) &&
       (!f.teamId || s.resources.some((r) => r.teamId === f.teamId)),
   );
@@ -82,9 +86,11 @@ export function buildReport(all: ReportShoot[], f: ReportFilters) {
   const desc = <T extends { name: string }>(key: (x: T) => number) => (a: T, b: T) => key(b) - key(a) || a.name.localeCompare(b.name);
   const unassigned = counted.filter((s) => s.resources.length === 0).sort(byDateTime).map(row);
   const backdated = counted.filter((s) => s.status === "BACKDATED_RESCHEDULED").sort(byDateTime).map(row);
+  const added = counted.filter((s) => s.addedBackDated).sort(byDateTime).map(row);
   return {
     backdated,
-    overview: { ...overview, backdated: backdated.length, cancelled, holds: counted.filter((s) => s.status === "DATE_HOLD").length, resourcesUsed: usedResources.size, unassigned: unassigned.length },
+    added,
+    overview: { ...overview, added: added.length, backdated: backdated.length, cancelled, holds: counted.filter((s) => s.status === "DATE_HOLD").length, resourcesUsed: usedResources.size, unassigned: unassigned.length },
     unassigned,
     byResource: [...byResource.values()].sort(desc((x) => x.total)),
     byTeam: [...byTeam.values()].map(({ shoots, ...t }) => ({ ...t, shoots: shoots.size })).sort(desc((x) => x.assignments)),
@@ -105,6 +111,7 @@ const row = (s: ReportShoot) => ({
   brandName: s.brandName,
   shootType: s.shootType,
   status: s.status,
+  ...(s.addedBackDated ? { addedBackDated: true } : {}),
 });
 
 const countedStatus = (f: ReportFilters) => (s: ReportShoot) => (f.status ? s.status === f.status : s.status !== "CANCELLED");

@@ -31,7 +31,7 @@ const REQUESTER = [...USER, "shoot.requestReschedule"] as const;
 const ADMIN = [
   ...USER,
   "shoot.delete",
-  "shoot.backdate", // move a past booking to any date, including another past one
+  "shoot.backdate", // add a past-dated booking, or move a past booking to any date
   "brand.create", // Users pick existing brands only (decided 28 Sep 2026)
   "brand.deactivate",
   "resource.write",
@@ -56,6 +56,9 @@ export function effectiveRole(role: "ADMIN" | "USER" | "CREW", email: string): R
 export function can(role: Role, action: Action): boolean {
   return ALLOWED[role].has(action);
 }
+
+/** Whether this role may add a new booking on `date`: past dates are for Admins only. */
+export const canCreateOn = (role: Role, date: string, today: string) => date >= today || can(role, "shoot.backdate");
 
 /**
  * Whether a booking currently on `currentDate` may be moved to a past date: Admins only, and only

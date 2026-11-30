@@ -108,6 +108,8 @@ model Shoot {
   locationPlaceId String?
   status      ShootStatus       @default(PLANNED)
   notes       String?
+  // Set once, when an Admin records a booking after its date had passed. Kept through later changes.
+  addedBackDated  Boolean       @default(false)
   assignments ShootAssignment[]
   createdById String
   updatedById String

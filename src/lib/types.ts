@@ -38,6 +38,8 @@ export type ShootDTO = {
   locationLng?: number | null;
   locationPlaceId?: string | null;
   status: ShootStatus;
+  /** An Admin added it after its date had passed. Internal only: never sent to public pages. */
+  addedBackDated?: boolean;
   notes?: string | null; // never present on the public calendar
   resources: AssignedResource[];
 };

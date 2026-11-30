@@ -12,6 +12,7 @@ export async function loadPeriod(from: string, to: string): Promise<ReportShoot[
       date: true,
       shootType: true,
       status: true,
+      addedBackDated: true,
       startTime: true,
       endTime: true,
       location: true,
@@ -26,6 +27,7 @@ export async function loadPeriod(from: string, to: string): Promise<ReportShoot[
     brandName: s.brand.name,
     shootType: s.shootType,
     status: s.status,
+    addedBackDated: s.addedBackDated,
     startTime: s.startTime,
     endTime: s.endTime,
     location: s.location,
@@ -40,6 +42,8 @@ export function readFilters(req: NextRequest): { period: Period & { label: strin
   return {
     period: { ...period, label: periodLabel(period) },
     filters: {
+      // "Back Dated Added" sits in the status list on screen but is its own mark, not a status.
+      addedBackDated: p.get("status") === "BACKDATED_ADDED" || undefined,
       shootType: pick(p.get("type"), ["SOCIAL_MEDIA", "REAL_TIME_VISIT"] as const),
       status: pick(p.get("status"), ["PLANNED", "RESCHEDULED", "CANCELLED", "DATE_HOLD", "BACKDATED_RESCHEDULED"] as const),
       brandId: p.get("brandId") || undefined,
