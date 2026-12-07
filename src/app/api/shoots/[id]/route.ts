@@ -3,6 +3,7 @@ import { writeAudit } from "@/lib/audit";
 import { requireAdmin, requireUser, shootScope } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { fmtShort, fromDbDate } from "@/lib/dates";
+import { logRejected, reject } from "@/lib/reject-log";
 import { updateShoot } from "@/lib/shoot-update";
 import { getShoot, toShootDTO } from "@/lib/shoots";
 import { firstError, ShootPatch } from "@/lib/validators";
@@ -44,8 +45,9 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
   if (g.error) return g.error;
   const { id } = await params;
   const parsed = ShootPatch.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: firstError(parsed.error) }, { status: 400 });
+  if (!parsed.success) return reject(g.user, "edit", firstError(parsed.error), 400);
   const result = await updateShoot(g.user, id, parsed.data);
+  if (!result.ok) logRejected(g.user, "edit", result.body.error, result.status, parsed.data.date);
   return NextResponse.json(result.body, { status: result.status });
 }
 

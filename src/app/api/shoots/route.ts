@@ -6,6 +6,7 @@ import { isClash } from "@/lib/conflicts";
 import { db } from "@/lib/db";
 import { fmtShort, isYmd, toDbDate, ymd } from "@/lib/dates";
 import { canCreateOn } from "@/lib/permissions";
+import { reject } from "@/lib/reject-log";
 import { checkConflicts, listShoots, shootInclude, toShootDTO } from "@/lib/shoots";
 import { firstError, ShootCreate } from "@/lib/validators";
 
@@ -20,18 +21,21 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   const g = await requireUser("shoot.create");
-  if (g.error) return g.error;
+  if (g.error) {
+    console.warn(JSON.stringify({ event: "booking_rejected", action: "create", status: g.error.status }));
+    return g.error;
+  }
   const parsed = ShootCreate.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return NextResponse.json({ error: firstError(parsed.error) }, { status: 400 });
+  if (!parsed.success) return reject(g.user, "create", firstError(parsed.error), 400);
   const input = parsed.data;
 
   const today = ymd(new Date());
-  if (!canCreateOn(g.user.role, input.date, today)) return NextResponse.json({ error: "Shoots can't be created on a past date" }, { status: 400 });
+  if (!canCreateOn(g.user.role, input.date, today)) return reject(g.user, "create", "Shoots can't be created on a past date", 400, input.date);
   const backDated = input.date < today;
-  if (backDated && input.status === "DATE_HOLD") return NextResponse.json({ error: "A past date can't be a date hold" }, { status: 400 });
+  if (backDated && input.status === "DATE_HOLD") return reject(g.user, "create", "A past date can't be a date hold", 400, input.date);
 
   const brand = await db.brand.findUnique({ where: { id: input.brandId } });
-  if (!brand) return NextResponse.json({ error: "Brand not found" }, { status: 400 });
+  if (!brand) return reject(g.user, "create", "Brand not found", 400, input.date);
   const resourceIds = [...new Set(input.resourceIds)];
 
   // Computed before insert so the warnings describe what was already there.
@@ -39,7 +43,7 @@ export async function POST(req: NextRequest) {
   // Same person on overlapping times is not allowed (other conflicts only warn).
   const clashes = input.status === "CANCELLED" ? [] : warnings.resourceConflicts.filter(isClash);
   if (clashes.length) {
-    return NextResponse.json({ error: clashMessage(clashes, input.date), code: "RESOURCE_CLASH", clashes }, { status: 409 });
+    return reject(g.user, "create", clashMessage(clashes, input.date), 409, input.date, { code: "RESOURCE_CLASH", clashes });
   }
 
   const shoot = await db.shoot.create({

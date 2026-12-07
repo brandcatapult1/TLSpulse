@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { fmtShort, toDbDate, ymd } from "@/lib/dates";
 import { bad, readJson } from "@/lib/http";
+import { reject } from "@/lib/reject-log";
 import { needsRescheduleRequest } from "@/lib/permissions";
 import { listRequests } from "@/lib/reschedule-requests";
 import { getShoot, toShootDTO } from "@/lib/shoots";
@@ -25,22 +26,24 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const g = await requireUser("shoot.requestReschedule");
   if (g.error) return g.error;
+  // Turn the request down and record why in the server log.
+  const no = (error: string, status = 400) => reject(g.user, "request", error, status);
   const parsed = RescheduleRequestCreate.safeParse(await readJson(req));
-  if (!parsed.success) return bad(firstError(parsed.error));
+  if (!parsed.success) return no(firstError(parsed.error));
   const input = parsed.data;
 
   const row = await getShoot(input.shootId);
-  if (!row) return bad("Shoot not found", 404);
+  if (!row) return no("Shoot not found", 404);
   const shoot = toShootDTO(row);
-  if (shoot.status === "CANCELLED") return bad("A cancelled shoot can't be rescheduled");
-  if (input.date === shoot.date && input.startTime === shoot.startTime && input.endTime === shoot.endTime) return bad("Pick a new date or time");
+  if (shoot.status === "CANCELLED") return no("A cancelled shoot can't be rescheduled");
+  if (input.date === shoot.date && input.startTime === shoot.startTime && input.endTime === shoot.endTime) return no("Pick a new date or time");
   // Requests are only for past bookings; others are changed directly. The new date may be past or future.
   if (!needsRescheduleRequest(g.user.role, shoot.date, ymd(new Date()))) {
-    return bad("This booking's date hasn't passed, so you can edit it directly");
+    return no("This booking's date hasn't passed, so you can edit it directly");
   }
 
   const waiting = "There is already a request waiting for this booking";
-  if (await db.rescheduleRequest.findFirst({ where: { shootId: shoot.id, status: "PENDING" } })) return bad(waiting, 409);
+  if (await db.rescheduleRequest.findFirst({ where: { shootId: shoot.id, status: "PENDING" } })) return no(waiting, 409);
   try {
     await db.rescheduleRequest.create({
       data: {
@@ -57,7 +60,7 @@ export async function POST(req: NextRequest) {
     });
   } catch (e) {
     // Two requests sent at once: the database allows only one waiting request per booking.
-    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") return bad(waiting, 409);
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") return no(waiting, 409);
     throw e;
   }
   await writeAudit({
